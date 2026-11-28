@@ -118,11 +118,6 @@ class ShutdownTests(unittest.TestCase):
         self.assertTrue(voice_notice.changed())
         self.assertFalse(ShutdownNotice(self.notice).changed())
 
-    def test_launcher_does_not_wait_at_pause_after_server_exit(self):
-        lines = (ROOT / 'start_dj.bat').read_text().splitlines()
-        self.assertNotIn('pause', [line.strip().casefold() for line in lines])
-        self.assertIn('exit /b %errorlevel%', lines)
-
 
 class InterruptedSaveTests(unittest.TestCase):
     def test_interrupted_serialization_preserves_previous_file(self):

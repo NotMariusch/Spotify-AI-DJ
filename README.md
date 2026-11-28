@@ -1,23 +1,30 @@
 # Spotify AI DJ
 
-Ein persönlicher Spotify-Controller für Windows: ein „Standard“-Mix aus deinem Spotify-Hörverhalten und spontane Musikwünsche per
-Text oder Sprache. Das Dashboard läuft lokal unter **http://127.0.0.1:5001/**.
+Ein persönlicher Spotify-Controller mit Backend auf einem Linux-Server (NUC)
+und Windows-Client für Hotkeys und Spracheingabe. Der „Standard“-Mix basiert
+auf deinem Spotify-Hörverhalten; spontane Musikwünsche gehen per Text oder Sprache.
 
-Der DJ steuert die Wiedergabe auf einem Spotify-Gerät. Er streamt selbst keine
-Musik und integriert nicht den offiziellen Spotify AI DJ. Hosting und eine
-öffentlich erreichbare Handy-Oberfläche sind noch nicht implementiert.
+Der DJ steuert ein Spotify-Gerät und streamt selbst keine Musik. Eine Integration
+des offiziellen Spotify AI DJ ist nicht enthalten. Das Dashboard bleibt auf dem
+Server unter `127.0.0.1:5001`; der Windows-SSH-Tunnel macht es unter
+**http://127.0.0.1:5002/** erreichbar. Öffentlicher und mobiler Zugriff sind noch
+nicht eingerichtet.
 
 ## Schnellstart für eine vorhandene Installation
 
-- `start_dj_hidden.vbs` starten: Dashboard und DJ laufen ohne Konsolenfenster.
-- Dashboard öffnen und „Standard“ starten oder direkt einen Musikwunsch eingeben. Beim Start wird noch keine Musik angefordert.
-- Optional `scripts/dj_hotkey.ahk` mit AutoHotkey v2 starten.
-- Für Sprache zusätzlich `start_voice_hidden.vbs` starten.
-- Beenden über **Quit DJ**, **F13 + 5** oder den Terminal-Chat-Befehl `quit`.
+- Der NUC startet den eingerichteten Dienst `spotify-dj` beim Hochfahren.
+- Bei der Windows-Anmeldung startet die konfigurierte Aufgabe den gemeinsamen
+  Client `start_desktop_hidden.vbs`: Tunnel, Hotkeys und Voice ohne Konsolenfenster.
+- Dashboard öffnen, „Standard“ wählen oder einen Musikwunsch eingeben.
+- **Quit DJ** / **F13 + 5** beendet den Server-DJ. Die Windows-Bedienung bleibt bereit.
+- Nach Quit den Dienst per SSH mit `sudo systemctl start spotify-dj` wieder starten.
+- Zum Neustart des laufenden Dienstes: `sudo systemctl restart spotify-dj`.
 
-Zum Neustarten warten, bis das Dashboard das Beenden meldet, dann den Hidden-Launcher
-wieder ausführen. Der Voice-Client muss bei Bedarf ebenfalls neu gestartet werden.
-Spotify selbst bleibt geöffnet und kann nach dem Beenden des DJs weiterspielen.
+Das Schließen des Browsers oder einer normalen SSH-Shell beendet den Dienst nicht.
+Spotify kann nach Quit weiterspielen. Die alten separaten Windows-Launcher,
+Terminal-Chat- und Linux-Hotkey-Skripte wurden entfernt. Das Backend lässt sich
+für Diagnosezwecke weiterhin direkt mit `.venv/bin/python src/dj_server.py`
+ausführen, nachdem der Dienst gestoppt wurde.
 
 ## Modi und Bedienung
 
@@ -27,8 +34,8 @@ Spotify selbst bleibt geöffnet und kann nach dem Beenden des DJs weiterspielen.
 | F13 + 2 / Skip | Nächster DJ-Song |
 | F13 + 3 / Ban Artist | Aktuellen DJ-Künstler dauerhaft sperren; unabhängig von seiner Herkunft |
 | F13 + 4 / Ban Track | Aktuellen Track dauerhaft sperren |
-| F13 + 5 / Quit DJ | DJ, Dashboard-Server und laufenden Voice-Client beenden |
-| F13 + V | Sprachaufnahme starten/stoppen; benötigt den separaten Voice-Client |
+| F13 + 5 / Quit DJ | DJ und Dashboard auf dem NUC beenden; Windows-Client bleibt bereit |
+| F13 + V | Sprachaufnahme starten/stoppen; Voice ist im Windows-Client enthalten |
 
 Das AHK-Skript enthält `RControl::F13`. Alternativ kann rechte Strg über die
 Tastatursoftware auf F13 abgebildet werden. AHK verarbeitet die Ziffern-Hotkeys;
@@ -95,6 +102,51 @@ Kontoguthaben und keine Anthropic-Rechnung**. Steuern, Wechselkurse, Rabatte und
 sind nicht enthalten. Gespeichert werden ausschließlich Zähler und Summen,
 keine Prompts, Antworten oder Zugangsdaten. Es entstehen keine zusätzlichen
 API-Abfragen für die Anzeige. Zum Aktivieren nach einem Update den DJ neu starten.
+
+## Windows-Bedienung mit DJ auf einem NUC
+
+Hotkeys und Voice können als Windows-Client weiterlaufen, während der DJ auf
+Linux läuft. Das PC-Mikrofon und die konfigurierte Voice-Sprache bleiben lokal;
+erkannte Texte und Hotkey-Befehle gehen über den bestehenden Socket.IO-Endpunkt
+zum NUC. Bei einer fehlenden Bestätigung wird ein Befehl nicht wiederholt und
+nicht ersatzweise an einen lokalen DJ geschrieben.
+
+Die private, gitignorierte Datei `data/desktop_client.json` aktiviert den Client:
+
+```json
+{
+  "url": "http://127.0.0.1:5002",
+  "ssh_target": "marius@192.168.0.147",
+  "ssh_key": "C:/Users/mariu/.ssh/nuc_ed25519",
+  "autohotkey": "C:/Program Files/AutoHotkey/v2/AutoHotkey64.exe"
+}
+```
+
+Adressen, Benutzer und Pfade anpassen. SSH-Schlüssel und Hostschlüssel müssen
+vorher eingerichtet sein. Unbeaufsichtigtes SSH benötigt einen ohne Rückfrage
+verwendbaren Schlüssel (z. B. über einen SSH-Agenten). Ohne Konfigurationsdatei
+bleibt der bisherige lokale Windows-Betrieb erhalten.
+
+`start_desktop_hidden.vbs` startet den Tunnel, AutoHotkey und Voice versteckt.
+Einen vorhandenen manuellen Tunnel auf Port 5002 vorher schließen. Der Tunnel
+bindet ausschließlich an 127.0.0.1 und verbindet sich nach einem Ausfall mit
+15 Sekunden Abstand erneut. Das Dashboard ist auf dem PC unter
+`http://127.0.0.1:5002` erreichbar. Logs stehen in `data/desktop_client.log`.
+Die getrennten bisherigen DJ-/Hotkey-Autostarts durch diesen gemeinsamen
+Windows-Client-Start ersetzen; keinen zweiten DJ auf Windows starten.
+
+Client beenden (PowerShell im Repository):
+
+```powershell
+.venv\Scripts\python.exe scripts\dj_desktop.py --stop
+```
+
+Das beendet nur die PC-Bedienung. Der NUC-DJ läuft unabhängig weiter.
+„Quit DJ“ hingegen stoppt den NUC-DJ; den Dienst danach per SSH mit
+`sudo systemctl start spotify-dj` erneut starten. Voice und Tunnel bleiben
+für die nächste NUC-Session bereit. F13+1 bis F13+5 behalten ihre Belegung,
+F13+V startet/stoppt die Aufnahme am PC. Kosten und Session-Daten werden auf
+dem NUC geführt; die kopierten Windows-Daten werden nicht synchronisiert.
 
 ## Einrichtung unter Windows
 
@@ -175,15 +227,16 @@ Spotify-Anmeldung. Vorhandene zusätzliche Rechte bleiben beim Token-Refresh erh
 ### Start, Autostart und Beenden
 
 ```powershell
-.\start_dj.bat                  # Mit sichtbarer Konsole
-.\start_dj_hidden.vbs           # Versteckt
-.\start_voice_hidden.vbs        # Optionaler separater Voice-Client
+.\start_desktop_hidden.vbs      # Tunnel, Hotkeys und PC-Voice gemeinsam starten
 ```
 
-Für den Windows-Autostart können die vorhandenen Launcher und das AHK-Skript in
-der Aufgabenplanung hinterlegt werden. Zugangsdaten vorher interaktiv einrichten.
-Spotify darf beim Autostart noch geschlossen sein: Der DJ wartet auf eine Moduswahl
-und bei angeforderter Wiedergabe gegebenenfalls auf ein verfügbares Gerät.
+Die Aufgabe „Spotify AI DJ“ verwendet diesen Launcher anstelle des alten lokalen
+Backends. Die getrennte Hotkey-Aufgabe ist deaktiviert. Die einmalige Umstellung
+bestehender Aufgaben erfolgt administrativ mit `scripts/setup_desktop_task.ps1`;
+der Helfer sichert die vorherigen Aufgaben in gitignorierte XML-Dateien.
+Neue Installationen müssen eine Anmeldeaufgabe für den gemeinsamen Launcher anlegen.
+Spotify darf noch geschlossen sein; der NUC-DJ wartet auf eine Moduswahl und ein
+verfügbares Wiedergabegerät.
 
 Server, DJ und Voice verwenden Betriebssystem-Sperren gegen doppelte Instanzen.
 Der Schutz liegt im Python-Code, nicht im VBS-Launcher. Eine zurückgebliebene
@@ -326,14 +379,7 @@ Aus bestätigter Wiedergabe bekannte Künstlerprofile werden ausschließlich
 im Arbeitsspeicher wiederverwendet, nicht als dauerhafte Vorliebe gespeichert
 und nicht als IDs an Claude geschickt. „Neue AI-Session“ löscht diese Zuordnung.
 
-Anfragen im Dashboard funktionieren auf Deutsch, Englisch und gemischt. Alternativ:
-
-```powershell
-.\.venv\Scripts\python.exe -X utf8 scripts\dj_chat.py
-```
-
-Der Terminal-Chat akzeptiert auch `skip`, `ban`, `quit` und `1` bis `5`.
-`exit` beendet nur das Chatfenster.
+Anfragen im Dashboard funktionieren auf Deutsch, Englisch und gemischt.
 
 | Beispiel | Beabsichtigtes Verhalten |
 |---|---|
@@ -408,10 +454,10 @@ Hördaten-Kontext für die automatische Blockplanung.
 
 ## Spracheingabe
 
-`start_voice_hidden.vbs` verwendet dieselbe `.venv`, schreibt Diagnosen nach
-`data/voice.log` und läuft unabhängig vom AHK-Skript. Die benötigten Python-Pakete
-stehen bereits in `requirements.txt`. Ein verfügbares Mikrofon und Mikrofonzugriff
-für den Prozess sind erforderlich.
+Der gemeinsame Windows-Client startet `scripts/dj_voice.py` mit derselben
+`.venv` und schreibt Diagnosen nach `data/desktop_client.log`. Ein verfügbares
+PC-Mikrofon und Mikrofonzugriff für den Prozess sind erforderlich. Auf dem NUC
+wird kein Voice-Prozess gestartet.
 
 **F13 + V** startet die Aufnahme; ein zweiter Druck beendet sie und sendet die
 Transkription als AI-Anfrage. Audio wird zur Google-Spracherkennung übertragen;
@@ -483,9 +529,8 @@ Spotify kann diese Wiedergaben dennoch in seine eigenen Top-Listen aufnehmen.
 - **Playback-Daten fehlen:** Keine automatische negative Bewertung und kein erzwungener Neustart.
 
 Die Oberfläche bindet an `127.0.0.1`; sie ist kein eingerichteter Remote-Zugang.
-Das Projekt enthält auch Linux-Hilfsskripte unter `scripts/`. Diese Dokumentation
-beschreibt den Windows-Betrieb; Linux-Hotkeys und Launcher benötigen eigene
-Einrichtung und sind damit nicht als vollständiger Linux-Betrieb validiert.
+Das Backend läuft auf Linux; die globalen Hotkeys und Mikrofonaufnahme sind
+Windows-Clients. Linux-Desktop-Hotkeys werden nicht bereitgestellt.
 
 ## Dateien und Datenerhalt
 

@@ -694,7 +694,7 @@
   socket.on("disconnect", () => {
     progressSample = null; renderProgress();
     document.getElementById("dj-status").textContent = shuttingDown
-      ? "DJ and dashboard stopped. Run start_dj_hidden.vbs to restart."
+      ? "DJ and dashboard stopped. Start the DJ service on your server to reconnect."
       : "Disconnected from DJ";
   });
 

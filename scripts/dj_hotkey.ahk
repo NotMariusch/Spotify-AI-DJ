@@ -3,11 +3,12 @@
 
 RControl::F13
 
-DJ_PATH := A_ScriptDir "\..\data\dj_input.txt"
+DJ_PYTHON := A_ScriptDir "\..\.venv\Scripts\pythonw.exe"
+DJ_COMMAND := A_ScriptDir "\dj_command.py"
 
 SendDJ(value)
 {
-    Run('cmd /c echo ' value ' > "' DJ_PATH '"', , "Hide")
+    Run('"' DJ_PYTHON '" "' DJ_COMMAND '" "' value '"', , "Hide")
 }
 
 ; Standard-Mix; Musikwünsche direkt über Dashboard oder F13 + V.

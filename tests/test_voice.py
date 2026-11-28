@@ -152,7 +152,7 @@ class VoiceLauncherTests(unittest.TestCase):
     def test_vbs_dry_run_resolves_current_project_and_venv(self):
         # Execute the real launcher up to Run; replace only process creation
         # with Echo. No hotkeys, microphone capture or recognizer is started.
-        source = (ROOT / 'start_voice_hidden.vbs').read_text(encoding='utf-8')
+        source = (ROOT / 'start_desktop_hidden.vbs').read_text(encoding='utf-8')
         source = source[:source.index('shell.Run Chr(34)')] + 'WScript.Echo command\n'
         with tempfile.NamedTemporaryFile(dir=ROOT, prefix='.voice-launcher-check-', suffix='.vbs', delete=False) as script:
             script.write(source.encode('utf-8'))
@@ -161,8 +161,8 @@ class VoiceLauncherTests(unittest.TestCase):
             result = subprocess.run(['cscript', '//nologo', str(path)], capture_output=True, timeout=10)
             self.assertEqual(result.returncode, 0, (result.stdout + result.stderr).decode(errors='replace'))
             self.assertIn(b'.venv\\Scripts\\python.exe', result.stdout)
-            self.assertIn(b'scripts\\dj_voice.py', result.stdout)
-            self.assertIn(b'data\\voice.log', result.stdout)
+            self.assertIn(b'scripts\\dj_desktop.py', result.stdout)
+            self.assertIn(b'data\\desktop_client.log', result.stdout)
         finally:
             path.unlink()
 

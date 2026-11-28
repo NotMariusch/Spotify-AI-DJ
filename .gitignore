@@ -18,6 +18,12 @@ data/banned_tracks.json
 data/banned_artists.json
 data/ai_costs.json
 data/ai_balance.json
+data/desktop_client.json
+data/desktop_client.lock
+data/desktop_client.log
+data/desktop_setup.log
+data/desktop_stop.signal
+data/desktop_task_backup_*.xml
 
 # Keep the data folder itself in the repo
 !data/.gitkeep

@@ -39,6 +39,7 @@ INPUT_FILE = BASE_DIR / "data" / "dj_input.txt"
 sys.path.insert(0, str(BASE_DIR / "src"))
 from instance_lock import InstanceLock
 from shutdown_signal import ShutdownNotice
+from desktop_client import send_command as deliver_command, server_url, configuration
 
 SAMPLE_RATE = 16000
 CHANNELS    = 1
@@ -62,8 +63,7 @@ def stopping():
 def send_command(text: str):
     if stopping():
         return
-    with open(INPUT_FILE, "w", encoding="utf-8") as f:
-        f.write(text)
+    deliver_command(text)
 
 
 def log_to_server(msg: str, recording_state=None):
@@ -74,7 +74,7 @@ def log_to_server(msg: str, recording_state=None):
             data["recording"] = recording_state
         payload = _json.dumps(data).encode("utf-8")
         req = urllib.request.Request(
-            "http://127.0.0.1:5001/voice_log",
+            server_url() + "/voice_log",
             data=payload,
             headers={"Content-Type": "application/json"},
             method="POST"
@@ -224,37 +224,19 @@ def run_voice():
     print()
 
     if IS_LINUX:
-        # On Linux, keyboard library requires root. Instead we watch
-        # dj_input.txt for "voice-toggle" written by dj_hotkey_linux.py
-        print("  Listening for voice-toggle command (via dj_hotkey_linux.py)...")
-        print()
-        try:
-            while not stopping():
-                if INPUT_FILE.exists():
-                    try:
-                        content = INPUT_FILE.read_text().strip()
-                        if content == "voice-toggle":
-                            INPUT_FILE.unlink()
-                            on_hotkey()
-                    except Exception:
-                        pass
-                time.sleep(0.1)
-        except KeyboardInterrupt:
-            print("\nClosing voice mode.")
-            sys.exit(0)
-    else:
-        hotkey = keyboard.add_hotkey("f13+v", on_hotkey, suppress=True)
-        log_to_server("Voice bereit: F13 + V startet/stoppt die Aufnahme.", recording_state=False)
-        print("  Listening for F13+V...")
-        print()
-        try:
-            while not stopping():
-                closing.wait(.25)
-        except KeyboardInterrupt:
-            print("\nClosing voice mode.")
-            sys.exit(0)
-        finally:
-            keyboard.remove_hotkey(hotkey)
+        raise RuntimeError("Voice input runs on the Windows desktop client, not on the NUC.")
+    hotkey = keyboard.add_hotkey("f13+v", on_hotkey, suppress=True)
+    log_to_server("Voice bereit: F13 + V startet/stoppt die Aufnahme.", recording_state=False)
+    print("  Listening for F13+V...")
+    print()
+    try:
+        while not stopping():
+            closing.wait(.25)
+    except KeyboardInterrupt:
+        print("\nClosing voice mode.")
+        sys.exit(0)
+    finally:
+        keyboard.remove_hotkey(hotkey)
 
 
 def main():
@@ -265,7 +247,10 @@ def main():
         return
     try:
         closing.clear()
-        shutdown_notice = ShutdownNotice(BASE_DIR / 'data' / 'shutdown.signal')
+        # A remote input client stays ready across NUC DJ restarts and ignores
+        # stale shutdown signals from the former local Windows backend.
+        shutdown_notice = ShutdownNotice(BASE_DIR / 'data' /
+            ('desktop_stop.signal' if configuration().get('url') else 'shutdown.signal'))
         run_voice()
     finally:
         closing.set()
