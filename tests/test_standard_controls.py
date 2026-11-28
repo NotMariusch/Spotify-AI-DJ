@@ -88,11 +88,11 @@ class StandardControlsTests(unittest.TestCase):
         html = (ROOT / 'src/dj_dashboard.html').read_text(encoding='utf-8')
         for number in range(1, 5):
             self.assertNotIn(f'id="btn-{number}"', html)
-        for number in range(6, 10):
+        for number in range(7, 10):
             self.assertNotIn(f'F13 & {number}::', ahk)
-        for number, command in [(1, '5'), (2, '"skip"'), (3, '"ban-artist"'), (4, '"ban"'), (5, '"quit"')]:
+        for number, command in [(1, '5'), (2, '"skip"'), (3, '"ban-artist"'), (4, '"ban"'), (5, '"quit"'), (6, '"start-dj"')]:
             self.assertIn(f'F13 & {number}::SendDJ({command})', ahk)
-        for number, label in [(1, 'Standard'), (2, 'Skip'), (3, 'Ban artist'), (4, 'Ban track'), (5, 'Quit DJ')]:
+        for number, label in [(1, 'Standard'), (2, 'Skip'), (3, 'Ban artist'), (4, 'Ban track'), (5, 'Quit DJ'), (6, 'Start DJ')]:
             self.assertIn(f'F13 + {number}</kbd> = {label}', html)
         self.assertIn('>Standard</button>', html)
         self.assertNotIn('id="btn-ai"', html)

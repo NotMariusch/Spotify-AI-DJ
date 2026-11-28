@@ -164,6 +164,75 @@ Für den Dienststart muss der NUC eingeschaltet und per SSH erreichbar sein;
 Wake-on-LAN ist nicht enthalten. Eine DHCP-Reservierung im Router sollte
 die konfigurierte NUC-Adresse dauerhaft dem WLAN-Adapter zuweisen.
 
+## Verschlüsselte NUC-Backups auf Windows
+
+`scripts/dj_backup.py` holt die NUC-Daten über die vorhandene SSH-Verbindung.
+Zusätzlich auf dem Windows-Client installieren:
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-backup.txt
+powershell -ExecutionPolicy Bypass -File scripts\setup_backup_task.ps1
+```
+
+Der Setup-Helfer legt standardmäßig `F:\Backups\Spotify-AI-DJ` an, beschränkt
+die Ordnerrechte auf den aktuellen Windows-Benutzer und SYSTEM und registriert
+„Spotify DJ Backup“ als Aufgabe ohne Administratorrechte. Ein anderer Zielordner
+kann per `-Directory` angegeben werden. Die Aufgabe prüft stündlich und bei der
+Windows-Anmeldung, ob die letzte erfolgreiche Sicherung mindestens 24 Stunden
+alt ist. Bei ausgeschaltetem PC wird nach der Anmeldung nachgeholt; ist der NUC
+nicht erreichbar, bleiben vorhandene Backups erhalten und ein späterer Lauf
+versucht es erneut. Keine Unterbrechung der Wiedergabe und keine KI-Aufrufe.
+
+Gesichert werden `.env`, `.cache-dj`, die bekannten JSON-Datendateien für Cache,
+Sperren, Verlauf, Kosten/Guthaben und Legacy-Daten sowie die NUC-systemd-Unit.
+Ein Manifest enthält den Git-Commit und SHA-256-Prüfsummen. Dateien werden vor
+und nach dem Lesen verglichen; ein instabiler Snapshot wird verworfen. Logs,
+Locks, Steuerdateien, Python-Umgebungen und SSH-Privatschlüssel sind ausgeschlossen.
+Der Code bleibt über den dokumentierten Commit in Git verfügbar. Die sudoers-Regel
+kann bei einer Neuinstallation mit `setup_nuc_controls.sh` neu eingerichtet werden.
+
+Archive werden im Arbeitsspeicher komprimiert und mit Fernet authentifiziert
+verschlüsselt. Erst nach Entschlüsselung und Prüfung der geschriebenen Datei
+wird eine Sicherung veröffentlicht. Die letzten **30 erfolgreichen Sicherungen**
+bleiben erhalten. Der lokale Schlüssel liegt als Windows-DPAPI-geschützte Datei
+`key.dpapi` im Backupordner; er ist an das Windows-Benutzerprofil gebunden.
+
+**Wiederherstellungsschlüssel separat aufbewahren**, etwa auf einem sicheren
+USB-Stick oder im Passwortmanager, damit eine Windows-Neuinstallation die
+Backups nicht unbrauchbar macht. Export in eine neue Datei (Ordner vorher anlegen
+und privat halten; der Schlüssel wird nicht in der Konsole ausgegeben):
+
+```powershell
+.venv\Scripts\python.exe scripts\dj_backup.py --export-recovery-key F:\Backups\Spotify-AI-DJ-Recovery\recovery.recovery-key
+```
+
+Bei der aktuellen Einrichtung wurde diese Datei bereits erzeugt. Jeder mit
+diesem Schlüssel kann die Backups lesen; nicht zusammen mit dem Backup teilen.
+Ein Backup auf dem PC schützt vor einem NUC-Ausfall, ist aber noch keine
+außer Haus aufbewahrte Sicherung gegen den Verlust beider Geräte.
+
+Manuelles Backup und Prüfung:
+
+```powershell
+.venv\Scripts\python.exe scripts\dj_backup.py --force
+.venv\Scripts\python.exe scripts\dj_backup.py --verify
+```
+
+Status: `data/backup_status.json` und Aufgabenplanung → „Spotify DJ Backup“.
+Eine Wiederherstellung schreibt ausschließlich in einen **neuen** Zielordner:
+
+```powershell
+.venv\Scripts\python.exe scripts\dj_backup.py --archive F:\Backups\Spotify-AI-DJ\dj-DATUM.fernet --recovery-key F:\Backups\Spotify-AI-DJ-Recovery\recovery.recovery-key --restore F:\Backups\DJ-Restore
+```
+
+Dieser Aufruf benötigt weder die alte Client-Konfiguration noch den alten
+DPAPI-Schlüssel und funktioniert auch auf einem anderen Rechner mit Python und
+den Backup-Abhängigkeiten. Vor Übertragung der wiederhergestellten Dateien auf
+den NUC den DJ-Dienst stoppen, den passenden Code bereitstellen und Zugriffsrechte
+wiederherstellen. `.env` und `.cache-dj` gehören in den Projektordner, `data/` in
+dessen Datenordner; die Unit unter `config/` erst nach Prüfung der Benutzer/Pfade
+nach `/etc/systemd/system/` übernehmen. Die Wiederherstellung startet keinen DJ.
+
 ## Einrichtung unter Windows
 
 Alle folgenden PowerShell-Befehle werden im Repository-Ordner ausgeführt.

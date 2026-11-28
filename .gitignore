@@ -24,6 +24,12 @@ data/desktop_client.log
 data/desktop_setup.log
 data/desktop_stop.signal
 data/desktop_task_backup_*.xml
+data/backup_config.json
+data/backup_status.json
+data/backup_setup.log
+*.fernet
+*.dpapi
+*.recovery-key
 
 # Keep the data folder itself in the repo
 !data/.gitkeep

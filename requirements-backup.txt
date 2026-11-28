@@ -1,0 +1,2 @@
+# Windows backup client only; the NUC backend does not need this package.
+cryptography>=46,<47
