@@ -11,6 +11,45 @@ from dj_desktop import tunnel_command
 
 
 class DesktopClientTests(unittest.TestCase):
+    def test_standard_never_starts_service_even_with_legacy_flag(self):
+        connection = Mock(connected=True)
+        with patch.object(client, 'configuration', return_value={
+                'url': 'http://127.0.0.1:5002', 'start_service_on_standard': True}), \
+                patch.object(client, 'start_remote_service') as start, \
+                patch('socketio.Client', return_value=connection):
+            client.send_command('5')
+        start.assert_not_called()
+        connection.call.assert_called_once_with('command', {'cmd': '5'}, timeout=5)
+
+    def test_failed_service_start_never_sends_music_command(self):
+        with patch.object(client, 'configuration', return_value={
+                'url': 'http://127.0.0.1:5002', 'start_service_on_standard': True}), \
+                patch.object(client, 'start_remote_service', side_effect=RuntimeError), \
+                patch('socketio.Client') as socket_client:
+            with self.assertRaises(RuntimeError):
+                client.send_command('start-dj')
+        socket_client.assert_not_called()
+
+    def test_start_hotkey_does_not_select_music(self):
+        with patch.object(client, 'configuration', return_value={'url': 'http://127.0.0.1:5002'}), \
+                patch.object(client, 'start_remote_service') as start, \
+                patch('socketio.Client') as socket_client:
+            client.send_command('start-dj')
+        start.assert_called_once()
+        socket_client.assert_not_called()
+
+    def test_start_is_scoped_and_waits_for_http_without_repeating_start(self):
+        response = Mock(status=200)
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        with patch.object(client.subprocess, 'run', return_value=Mock(returncode=0)) as run, \
+                patch.object(client, 'urlopen', side_effect=[OSError, response]), \
+                patch.object(client.time, 'sleep'):
+            client.start_remote_service(dict(url='http://127.0.0.1:5002',
+                                             ssh_target='user@host', ssh_key='key'))
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0][-1], 'sudo -n /usr/bin/systemctl start spotify-dj.service')
+
     def test_local_mode_keeps_file_transport(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(client, 'BASE_DIR', Path(folder)), \
                 patch.object(client, 'configuration', return_value={}):

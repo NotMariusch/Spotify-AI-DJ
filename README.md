@@ -17,7 +17,9 @@ nicht eingerichtet.
   Client `start_desktop_hidden.vbs`: Tunnel, Hotkeys und Voice ohne Konsolenfenster.
 - Dashboard öffnen, „Standard“ wählen oder einen Musikwunsch eingeben.
 - **Quit DJ** / **F13 + 5** beendet den Server-DJ. Die Windows-Bedienung bleibt bereit.
-- Nach Quit den Dienst per SSH mit `sudo systemctl start spotify-dj` wieder starten.
+- Nach Quit startet **F13 + 6** den Dienst wieder, sofern
+  der unten beschriebene Dienststart eingerichtet ist. Alternativ per SSH:
+  `sudo systemctl start spotify-dj.service`.
 - Zum Neustart des laufenden Dienstes: `sudo systemctl restart spotify-dj`.
 
 Das Schließen des Browsers oder einer normalen SSH-Shell beendet den Dienst nicht.
@@ -35,11 +37,12 @@ ausführen, nachdem der Dienst gestoppt wurde.
 | F13 + 3 / Ban Artist | Aktuellen DJ-Künstler dauerhaft sperren; unabhängig von seiner Herkunft |
 | F13 + 4 / Ban Track | Aktuellen Track dauerhaft sperren |
 | F13 + 5 / Quit DJ | DJ und Dashboard auf dem NUC beenden; Windows-Client bleibt bereit |
+| F13 + 6 | Beendeten NUC-DJ starten; keine Musikauswahl |
 | F13 + V | Sprachaufnahme starten/stoppen; Voice ist im Windows-Client enthalten |
 
 Das AHK-Skript enthält `RControl::F13`. Alternativ kann rechte Strg über die
 Tastatursoftware auf F13 abgebildet werden. AHK verarbeitet die Ziffern-Hotkeys;
-der Voice-Client verarbeitet F13 + V selbst. F13 + 6 bis 9 sind nicht belegt.
+der Voice-Client verarbeitet F13 + V selbst. F13 + 7 bis 9 sind nicht belegt.
 Musikwünsche werden ohne zusätzlichen Modusknopf direkt eingegeben oder gesprochen.
 
 Das Dashboard zeigt Künstler, Titel, Modus, Status und eine Fortschrittsleiste.
@@ -142,11 +145,24 @@ Client beenden (PowerShell im Repository):
 ```
 
 Das beendet nur die PC-Bedienung. Der NUC-DJ läuft unabhängig weiter.
-„Quit DJ“ hingegen stoppt den NUC-DJ; den Dienst danach per SSH mit
-`sudo systemctl start spotify-dj` erneut starten. Voice und Tunnel bleiben
+„Quit DJ“ hingegen stoppt den NUC-DJ. Voice und Tunnel bleiben
 für die nächste NUC-Session bereit. F13+1 bis F13+5 behalten ihre Belegung,
 F13+V startet/stoppt die Aufnahme am PC. Kosten und Session-Daten werden auf
 dem NUC geführt; die kopierten Windows-Daten werden nicht synchronisiert.
+
+### Wiederstart nach Quit mit F13 + 6
+
+Einmal auf dem NUC `sudo sh scripts/setup_nuc_controls.sh marius` ausführen
+(Linux-Benutzernamen anpassen). Der Helfer validiert eine sudoers-Regel und
+erlaubt ausschließlich `start`, `stop` und `restart` für `spotify-dj.service`
+über `/usr/bin/systemctl`, keine allgemeinen Administratorbefehle.
+**F13 + 6** startet den Dienst und wartet begrenzt auf das Dashboard.
+Es wird keine Musik angefordert. **F13 + 1** bleibt ausschließlich Standard.
+Ein bereits laufender DJ wird dabei nicht neu gestartet. Skip und Voice
+starten keinen beendeten Dienst und werden bei Fehlern nicht wiederholt.
+Für den Dienststart muss der NUC eingeschaltet und per SSH erreichbar sein;
+Wake-on-LAN ist nicht enthalten. Eine DHCP-Reservierung im Router sollte
+die konfigurierte NUC-Adresse dauerhaft dem WLAN-Adapter zuweisen.
 
 ## Einrichtung unter Windows
 
