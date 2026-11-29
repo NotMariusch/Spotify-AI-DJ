@@ -30,6 +30,7 @@ from flask_socketio import SocketIO, emit
 from instance_lock import InstanceLock
 from shutdown_signal import ShutdownNotice
 from werkzeug.serving import make_server
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 BASE_DIR   = Path(__file__).resolve().parent.parent
 INPUT_FILE = BASE_DIR / "data" / "dj_input.txt"
@@ -40,7 +41,10 @@ load_dotenv(BASE_DIR / ".env")
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "spotifydj-dashboard"
-socketio = SocketIO(app, cors_allowed_origins="*", async_mode="threading")
+# One trusted local reverse proxy (Tailscale Serve); the listener stays loopback.
+# Keep same-origin checks working when HTTPS terminates at that proxy.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1, x_host=1)
+socketio = SocketIO(app, async_mode="threading")
 
 dj_log_queue    = queue.Queue()
 voice_log_queue = queue.Queue()

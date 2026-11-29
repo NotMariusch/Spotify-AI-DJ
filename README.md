@@ -7,8 +7,8 @@ auf deinem Spotify-Hörverhalten; spontane Musikwünsche gehen per Text oder Spr
 Der DJ steuert ein Spotify-Gerät und streamt selbst keine Musik. Eine Integration
 des offiziellen Spotify AI DJ ist nicht enthalten. Das Dashboard bleibt auf dem
 Server unter `127.0.0.1:5001`; der Windows-SSH-Tunnel macht es unter
-**http://127.0.0.1:5002/** erreichbar. Öffentlicher und mobiler Zugriff sind noch
-nicht eingerichtet.
+**http://127.0.0.1:5002/** erreichbar. Privater Handy-Zugriff funktioniert über
+Tailscale Serve; das Dashboard wird nicht öffentlich im Internet bereitgestellt.
 
 ## Schnellstart für eine vorhandene Installation
 
@@ -163,6 +163,55 @@ starten keinen beendeten Dienst und werden bei Fehlern nicht wiederholt.
 Für den Dienststart muss der NUC eingeschaltet und per SSH erreichbar sein;
 Wake-on-LAN ist nicht enthalten. Eine DHCP-Reservierung im Router sollte
 die konfigurierte NUC-Adresse dauerhaft dem WLAN-Adapter zuweisen.
+
+## Privater Handy-Zugriff mit Tailscale
+
+Der Handy-Zugang wird über Tailscale Serve eingerichtet. Auf dem iPhone die
+offizielle Tailscale-App installieren und Handy sowie NUC mit demselben privaten
+Tailscale-Konto verbinden. Einmal auf dem NUC (Ubuntu 24.04):
+
+```bash
+sudo sh scripts/setup_tailscale_nuc.sh
+sudo tailscale up
+```
+
+Den angezeigten Login-Link selbst im Browser öffnen; nicht veröffentlichen.
+Der Helfer installiert die signierten Pakete aus dem offiziellen stabilen
+Tailscale-Repository und startet den Netzwerkdienst. Nach erfolgreicher Anmeldung:
+
+```bash
+sudo tailscale serve --bg http://127.0.0.1:5001
+```
+
+Falls nötig, die angezeigte HTTPS-Einrichtung im Tailscale-Konto bestätigen.
+Anschließend die von Serve ausgegebene `https://…ts.net`-Adresse auf dem iPhone
+öffnen, während Tailscale verbunden ist. Es wird **Serve**, nicht das öffentlich
+erreichbare **Funnel**, verwendet. Keine Router-Portfreigabe und kein Bind auf
+`0.0.0.0` sind nötig. Erreichbarkeit wird durch das private Tailscale-Netz und
+dessen Zugriffsregeln begrenzt; der DJ hat keinen zusätzlichen eigenen Login.
+Weitere Mitglieder oder Gerätefreigaben nicht ungeprüft hinzufügen.
+
+Der Server bleibt auf Loopback-Port 5001 und berücksichtigt genau einen lokalen
+HTTPS-Proxy für Host/Protokoll. Browser-Socket.IO-Verbindungen werden auf den
+gleichen Ursprung begrenzt; der vorhandene Windows-SSH-Tunnel bleibt nutzbar.
+Serve mit `--bg` bleibt über einen NUC-Neustart aktiv. Nach der Einrichtung
+Mobilfunk mit ausgeschaltetem WLAN testen, anschließend Tailscale am Handy
+testweise trennen: Das Dashboard darf dann nicht mehr erreichbar sein.
+
+Die Windows-Voice-Aufnahme bleibt am PC. Auf dem iPhone kann für Texteingaben
+die Tastatur-Diktierfunktion genutzt werden; eine eigene Browser-Mikrofonaufnahme
+ist noch nicht implementiert. „Quit DJ“ beendet weiterhin den Backend-Dienst;
+zum Wiederstart derzeit F13+6 am PC oder den bekannten SSH-Dienststart verwenden.
+Die erste Anmeldung, HTTPS-Freigabe und Live-Abnahme am iPhone sind manuelle
+Einrichtungsschritte und werden nicht durch das Installationsskript bestätigt.
+
+Live geprüft am 28.11.2026: Dashboard und Bedienung funktionieren auf dem iPhone
+über Mobilfunk bei ausgeschaltetem WLAN. Ohne aktive Tailscale-Verbindung ist
+der Zugang nicht erreichbar; nach erneutem Verbinden funktioniert er wieder.
+Die Seite wurde zum Home-Bildschirm hinzugefügt. Als nächster Schritt bleibt
+die mobile Oberfläche: Platzaufteilung, Songanzeige, Hotkey-Hilfe und Erreichbarkeit
+der Bedienelemente auf kleinen Displays verbessern. Das Desktop-Design soll
+dabei erhalten bleiben.
 
 ## Verschlüsselte NUC-Backups auf Windows
 
