@@ -38,6 +38,7 @@ DJ_SCRIPT  = BASE_DIR / "src" / "spotify_dj.py"
 SHUTDOWN_FILE = BASE_DIR / "data" / "shutdown.signal"
 
 load_dotenv(BASE_DIR / ".env")
+KEEP_DASHBOARD = os.getenv('DJ_KEEP_DASHBOARD', '0') == '1'
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "spotifydj-dashboard"
@@ -63,6 +64,8 @@ state = {
 dj_process = None
 shutdown_requested = threading.Event()
 shutdown_guard = threading.Lock()
+dj_lifecycle_guard = threading.RLock()
+dj_stopping = False
 
 # ── DJ process ──
 
@@ -142,12 +145,16 @@ def launch_dj():
     )
     print(f"[server] DJ PID: {dj_process.pid}")
 
+    process = dj_process
     def reader():
-        for line in dj_process.stdout:
-            handle_dj_line(line)
-        dj_process.wait()
-        state.update(is_playing=False, current_artist="—", current_track="—", status="DJ beendet",
-                     playback_progress=None)
+        for line in process.stdout:
+            if dj_process is process:
+                handle_dj_line(line)
+        process.wait()
+        with dj_lifecycle_guard:
+            if dj_process is process:
+                state.update(is_playing=False, current_artist="—", current_track="—", mode="—",
+                             status="DJ stopped", playback_progress=None)
         dj_log_queue.put("[DJ process exited]")
 
     threading.Thread(target=reader, daemon=True).start()
@@ -158,6 +165,9 @@ def launch_dj():
 def dashboard_state():
     from ai_costs import dashboard_costs
     snapshot = dict(state)
+    snapshot['can_start_dj'] = KEEP_DASHBOARD
+    snapshot['dj_running'] = dj_process is not None and dj_process.poll() is None
+    snapshot['dj_stopping'] = dj_stopping
     snapshot['ai_costs'] = dashboard_costs()
     sample = snapshot.get("playback_progress")
     if sample is not None:
@@ -271,11 +281,14 @@ def watch_shutdown():
     while not shutdown_requested.is_set():
         try:
             if INPUT_FILE.read_text(encoding='utf-8-sig').strip() == 'quit':
-                request_shutdown('Quit über Hotkey/Chat')
-                return
+                if KEEP_DASHBOARD:
+                    request_dj_stop()
+                else:
+                    request_shutdown('Quit über Hotkey/Chat')
+                    return
         except (OSError, UnicodeError):
             pass
-        if dj_process is not None and dj_process.poll() is not None:
+        if not KEEP_DASHBOARD and dj_process is not None and dj_process.poll() is not None:
             request_shutdown('DJ-Prozess beendet')
             return
         shutdown_requested.wait(0.25)
@@ -322,15 +335,64 @@ def clear_stale_quit():
         pass
 
 
+def start_dashboard_dj():
+    with dj_lifecycle_guard:
+        if shutdown_requested.is_set() or dj_stopping:
+            return
+        if dj_process is not None and dj_process.poll() is None:
+            return
+        clear_stale_quit()
+        state.update(mode='—', current_artist='—', current_track='—',
+                     playback_progress=None, is_playing=False, status='Starting DJ')
+        launch_dj()
+
+
+def request_dj_stop():
+    global dj_stopping
+    with dj_lifecycle_guard:
+        if dj_stopping or shutdown_requested.is_set():
+            return
+        dj_stopping = True
+        process = dj_process
+        state['status'] = 'Stopping DJ'
+        send_command('quit')
+
+    def finish():
+        global dj_stopping
+        try:
+            stop_dj(process)
+        except Exception as error:
+            dj_log_queue.put(f'DJ konnte nicht beendet werden ({type(error).__name__}). Bitte erneut versuchen.')
+        finally:
+            with dj_lifecycle_guard:
+                clear_stale_quit()
+                dj_stopping = False
+                if process is None or process.poll() is not None:
+                    state.update(mode='—', current_artist='—', current_track='—',
+                                 is_playing=False, playback_progress=None, status='DJ stopped')
+                else:
+                    state['status'] = 'DJ stop failed; please retry'
+    threading.Thread(target=finish, daemon=True).start()
+
+
 @socketio.on("command")
 def handle_command(data):
     cmd = data.get("cmd", "").strip()
     if not cmd:
         return
     if cmd == 'quit':
-        request_shutdown('Quit über Dashboard')
+        if KEEP_DASHBOARD:
+            request_dj_stop()
+        else:
+            request_shutdown('Quit über Dashboard')
+        return
+    if cmd == 'start-dj':
+        if KEEP_DASHBOARD:
+            start_dashboard_dj()
         return
     if shutdown_requested.is_set():
+        return
+    if KEEP_DASHBOARD and (dj_stopping or dj_process is None or dj_process.poll() is not None):
         return
 
     mode_labels = {"5": "Standard"}

@@ -17,9 +17,10 @@ Tailscale Serve; das Dashboard wird nicht öffentlich im Internet bereitgestellt
   Client `start_desktop_hidden.vbs`: Tunnel, Hotkeys und Voice ohne Konsolenfenster.
 - Dashboard öffnen, „Standard“ wählen oder einen Musikwunsch eingeben.
 - **Quit DJ** / **F13 + 5** beendet den Server-DJ. Die Windows-Bedienung bleibt bereit.
-- Nach Quit startet **F13 + 6** den Dienst wieder, sofern
-  der unten beschriebene Dienststart eingerichtet ist. Alternativ per SSH:
-  `sudo systemctl start spotify-dj.service`.
+- Mit `DJ_KEEP_DASHBOARD=1` in der NUC-`.env` bleibt das Dashboard nach Quit erreichbar.
+  Der Button wechselt zu **Start DJ**; auch **F13 + 6** startet den DJ wieder.
+  Der Hotkey kann zusätzlich den Dienst starten, wenn dieser komplett beendet wurde
+  und der unten beschriebene Dienststart eingerichtet ist.
 - Zum Neustart des laufenden Dienstes: `sudo systemctl restart spotify-dj`.
 
 Das Schließen des Browsers oder einer normalen SSH-Shell beendet den Dienst nicht.
@@ -36,7 +37,7 @@ ausführen, nachdem der Dienst gestoppt wurde.
 | F13 + 2 / Skip | Nächster DJ-Song |
 | F13 + 3 / Ban Artist | Aktuellen DJ-Künstler dauerhaft sperren; unabhängig von seiner Herkunft |
 | F13 + 4 / Ban Track | Aktuellen Track dauerhaft sperren |
-| F13 + 5 / Quit DJ | DJ und Dashboard auf dem NUC beenden; Windows-Client bleibt bereit |
+| F13 + 5 / Quit DJ | DJ stoppen; mit `DJ_KEEP_DASHBOARD=1` bleibt das Dashboard für Start DJ erreichbar |
 | F13 + 6 | Beendeten NUC-DJ starten; keine Musikauswahl |
 | F13 + V | Sprachaufnahme starten/stoppen; Voice ist im Windows-Client enthalten |
 
@@ -200,18 +201,23 @@ testweise trennen: Das Dashboard darf dann nicht mehr erreichbar sein.
 
 Die Windows-Voice-Aufnahme bleibt am PC. Auf dem iPhone kann für Texteingaben
 die Tastatur-Diktierfunktion genutzt werden; eine eigene Browser-Mikrofonaufnahme
-ist noch nicht implementiert. „Quit DJ“ beendet weiterhin den Backend-Dienst;
-zum Wiederstart derzeit F13+6 am PC oder den bekannten SSH-Dienststart verwenden.
+ist noch nicht implementiert. Für den Handy-Betrieb `DJ_KEEP_DASHBOARD=1` in der
+NUC-`.env` setzen und den Dienst einmal neu starten. „Quit DJ“ fragt nach und
+stoppt dann nur den DJ-Prozess; **Start DJ** startet ihn wieder, ohne bereits Musik
+anzufordern. Das Dashboard und Tailscale bleiben erreichbar. Ist der ganze Dienst
+gestoppt, muss dieser weiterhin über F13+6, SSH oder einen NUC-Neustart starten.
 Die erste Anmeldung, HTTPS-Freigabe und Live-Abnahme am iPhone sind manuelle
 Einrichtungsschritte und werden nicht durch das Installationsskript bestätigt.
 
 Live geprüft am 28.11.2026: Dashboard und Bedienung funktionieren auf dem iPhone
 über Mobilfunk bei ausgeschaltetem WLAN. Ohne aktive Tailscale-Verbindung ist
 der Zugang nicht erreichbar; nach erneutem Verbinden funktioniert er wieder.
-Die Seite wurde zum Home-Bildschirm hinzugefügt. Als nächster Schritt bleibt
-die mobile Oberfläche: Platzaufteilung, Songanzeige, Hotkey-Hilfe und Erreichbarkeit
-der Bedienelemente auf kleinen Displays verbessern. Das Desktop-Design soll
-dabei erhalten bleiben.
+Die Seite wurde zum Home-Bildschirm hinzugefügt. Auf kleinen Displays nutzt das
+Dashboard eine Ansicht mit eigener Songzeile, scrollbaren Logs sowie dauerhaft
+sichtbarer Chat-Eingabe und zweireihiger Bedienleiste am unteren Bildschirmrand.
+More und Less bleiben mobil sichtbar und sind außerhalb des Standard-Modus deaktiviert.
+Die Desktop-Hotkey-Hilfe wird dort ausgeblendet. Eingabefelder und Buttons sind
+für Touch-Bedienung vergrößert; das Desktop-Layout bleibt erhalten.
 
 ## Verschlüsselte NUC-Backups auf Windows
 

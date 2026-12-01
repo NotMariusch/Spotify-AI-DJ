@@ -46,6 +46,37 @@ class ShutdownTests(unittest.TestCase):
         self.assertTrue(server.state['shutting_down'])
         self.emit.assert_called_once()
 
+    def test_persistent_quit_keeps_dashboard_and_blocks_commands_until_stopped(self):
+        process = Mock()
+        process.poll.return_value = None
+        with patch.object(server, 'KEEP_DASHBOARD', True), patch.object(server, 'dj_process', process), \
+                patch.object(server, 'dj_stopping', False), patch.object(server.threading, 'Thread') as thread, \
+                patch.object(server, 'stop_dj') as stop, patch.object(server, 'launch_dj') as launch:
+            server.handle_command({'cmd': 'quit'})
+            server.handle_command({'cmd': 'quit'})
+            server.handle_command({'cmd': 'start-dj'})
+            server.handle_command({'cmd': '5'})
+            self.assertEqual(self.input.read_text(), 'quit')
+            self.assertFalse(self.event.is_set())
+            thread.assert_called_once()
+            launch.assert_not_called()
+            process.poll.return_value = 0
+            thread.call_args.kwargs['target']()
+            stop.assert_called_once_with(process)
+            self.assertFalse(server.dj_stopping)
+            self.assertFalse(self.input.exists())
+            server.handle_command({'cmd': 'start-dj'})
+            launch.assert_called_once()
+
+    def test_persistent_start_is_idempotent_for_running_child(self):
+        process = Mock()
+        process.poll.return_value = None
+        with patch.object(server, 'KEEP_DASHBOARD', True), patch.object(server, 'dj_process', process), \
+                patch.object(server, 'launch_dj') as launch:
+            server.handle_command({'cmd': 'start-dj'})
+            server.handle_command({'cmd': 'start-dj'})
+            launch.assert_not_called()
+
     def test_hotkey_file_is_detected_even_while_child_is_busy(self):
         server.dj_process = Mock()
         server.dj_process.poll.return_value = None

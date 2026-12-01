@@ -36,7 +36,7 @@ class DesktopClientTests(unittest.TestCase):
                 patch('socketio.Client') as socket_client:
             client.send_command('start-dj')
         start.assert_called_once()
-        socket_client.assert_not_called()
+        socket_client.return_value.call.assert_called_once_with('command', {'cmd': 'start-dj'}, timeout=5)
 
     def test_start_is_scoped_and_waits_for_http_without_repeating_start(self):
         response = Mock(status=200)

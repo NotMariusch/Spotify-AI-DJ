@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>DJctrl · Spotify DJ</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2216%22%20fill%3D%22%2311151e%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2221%22%20fill%3D%22none%22%20stroke%3D%22%231db954%22%20stroke-width%3D%226%22%2F%3E%3Cpath%20d%3D%22M32%2011a21%2021%200%200%201%2021%2021%22%20fill%3D%22none%22%20stroke%3D%22%23a78bfa%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%227%22%20fill%3D%22%23a78bfa%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%222%22%20fill%3D%22%2311151e%22%2F%3E%3C%2Fsvg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -357,7 +357,12 @@
   .btn.ban                 { border-color: var(--accent2); color: var(--accent2); }
   .btn.ban:hover           { background: rgba(255,77,77,0.1); }
   .btn.quit                { border-color: #444; color: var(--muted); }
-  .btn.quit:hover          { border-color: var(--accent2); color: var(--accent2); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn.quit:hover { border-color: var(--accent2); color: var(--accent2); }
+  }
+  @media (hover: none) {
+    .btn.quit:hover { border-color: #444; color: var(--muted); }
+  }
   .btn.playback            { cursor: default; }
   .divider { width:1px; height:24px; background:var(--border); flex-shrink:0; }
   .mode-group { display:flex; gap:4px; flex-shrink:0; }
@@ -411,14 +416,66 @@
   .balance-editor button { margin-top: 4px; }
   :focus-visible { outline: 2px solid var(--accent3); outline-offset: 3px; }
   @media (max-width: 760px) {
-    body { padding: 6px; gap: 6px; grid-template-rows: auto minmax(0, 1fr) 58px; }
-    header { flex-wrap: wrap; padding: 12px; gap: 10px; }
-    .now-playing { padding-left: 10px; }
-    .playback-progress { order: 5; flex-basis: 100%; }
+    /* Keep requests and controls visible; only the two histories scroll. */
+    body { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; font-size: 12px;
+      padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+    header { flex-wrap: wrap; padding: 12px 14px; gap: 10px; }
+    .logo { font-size: 18px; margin-right: auto; }
+    .mode-badge { margin-left: 0; font-size: 10px; padding: 5px 9px; }
+    .appearance summary { min-height: 44px; display: flex; align-items: center; }
+    .appearance-menu { max-width: calc(100vw - 48px); }
+    .now-playing { order: 4; flex: 0 0 100%; display: grid; gap: 5px;
+      padding: 10px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+    .np-label, .np-sep { display: none !important; }
+    .np-artist { max-width: none; white-space: normal; overflow-wrap: anywhere; font-size: 18px; }
+    .np-track { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+    .playback-progress { order: 5; flex: 0 0 100%; min-width: 0; }
     .rec-indicator:not(.active) { display: none; }
-    main { gap: 6px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(130px, 28%); }
-    .hotkey-help { max-height: 100px; }
-    .ai-costs .cost-note { margin-left: 0; }
+    main { display: grid; grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto; gap: 8px; min-height: 0; overflow: hidden; }
+    .panel { min-width: 0; min-height: 0; }
+    .panel-header { padding: 12px 14px; }
+    .panel-header .dot { flex-shrink: 0; }
+    .log-tools { padding: 6px 14px; gap: 8px; font-size: 10px; }
+    .log-tools > span { display: none; }
+    .log-tools .details-toggle { min-height: 44px; }
+    .log { padding: 10px 14px; -webkit-overflow-scrolling: touch; }
+    #dj-log { flex: 1 1 0; min-height: 0; }
+    #voice-log { flex: none; max-height: 48px; }
+    #voice-log:empty { display: none; }
+    main > .panel:last-child > .panel-header { display: none; }
+    .hotkey-help { display: none; }
+    .ai-costs { flex-shrink: 0; padding: 6px 14px; gap: 2px 12px; font-size: 10px; }
+    .ai-costs > span { white-space: nowrap; }
+    .ai-costs > span:first-child { display: none; }
+    .ai-costs .cost-note { display: none; }
+    .balance-editor { margin-left: auto; }
+    .balance-editor summary { min-height: 44px; display: flex; align-items: center; }
+    .balance-editor .appearance-menu { position: fixed; bottom: auto; top: 50%;
+      left: 50%; right: auto; transform: translate(-50%, -50%); z-index: 6;
+      max-height: 80dvh; overflow-y: auto; }
+    .ai-input-area { padding: 8px 12px; }
+    .ai-input { font-size: 16px; min-height: 44px; }
+    .send-btn { min-height: 44px; padding: 10px 14px; }
+    footer { position: relative; z-index: 4; flex-shrink: 0;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+      overflow: visible; padding: 8px 8px max(8px, env(safe-area-inset-bottom));
+      background: rgba(13, 15, 22, .96); }
+    footer .divider { display: none; }
+    footer .mode-group { display: contents; }
+    footer .btn { min-width: 0; min-height: 44px; padding: 6px 2px;
+      font-size: 12px; white-space: normal; }
+    footer .mode { order: 1; }
+    footer .playback { order: 2; }
+    footer .skip { order: 3; }
+    footer .quit { order: 4; }
+    #feedback-more { order: 5; }
+    #feedback-less { order: 6; }
+    #feedback-more[hidden], #feedback-less[hidden] { display: block; }
+    footer .btn:disabled { opacity: .4; cursor: not-allowed; }
+    footer .ban { order: 7; }
   }
 </style>
 </head>
@@ -520,11 +577,11 @@
   </div>
   <div class="divider"></div>
   <button class="btn skip" onclick="sendCmd('skip')">⏭ Skip</button>
-  <button class="btn" id="feedback-more" hidden onclick="sendCmd('feedback-more')" title="Prefer similar music in this Standard session">＋ More</button>
-  <button class="btn" id="feedback-less" hidden onclick="sendCmd('feedback-less')" title="Change direction after this track; not a permanent ban">− Less</button>
+  <button class="btn" id="feedback-more" hidden disabled onclick="sendCmd('feedback-more')" title="Available in Standard mode: prefer similar music">＋ More</button>
+  <button class="btn" id="feedback-less" hidden disabled onclick="sendCmd('feedback-less')" title="Available in Standard mode: change direction after this track">− Less</button>
   <button class="btn ban"  onclick="sendCmd('ban-artist')">✕ Ban Artist</button>
   <button class="btn ban"  onclick="sendCmd('ban')">✕ Ban Track</button>
-  <button class="btn quit" onclick="sendCmd('quit')">Quit DJ</button>
+  <button class="btn quit" id="btn-dj-lifecycle" onclick="toggleDJ()">Quit DJ</button>
   <div class="divider"></div>
   <button class="btn playback" id="btn-playback">⏸ Paused</button>
 </footer>
@@ -637,6 +694,8 @@
 
   let progressSample = null;
   let shuttingDown = false;
+  let djCanStart = false;
+  let djRunning = true;
   function dashboardStatus(status) {
     if (!status || status === 'Warte auf DJ') return 'Waiting for DJ';
     if (status === 'DJ aktiv') return 'DJ active';
@@ -703,8 +762,14 @@
     renderCosts(s.ai_costs);
     for (const id of ['feedback-more', 'feedback-less']) {
       document.getElementById(id).hidden = s.mode !== 'Standard';
+      document.getElementById(id).disabled = s.mode !== 'Standard';
     }
     shuttingDown = Boolean(s.shutting_down);
+    djCanStart = Boolean(s.can_start_dj);
+    djRunning = s.dj_running !== false;
+    const lifecycle = document.getElementById('btn-dj-lifecycle');
+    lifecycle.textContent = s.dj_stopping ? 'Stopping…' : djCanStart && !djRunning ? 'Start DJ' : 'Quit DJ';
+    lifecycle.disabled = Boolean(s.dj_stopping);
     progressSample = progressSampleFromState(s, progressSample, performance.now());
     renderProgress();
     document.getElementById("dj-status").textContent = dashboardStatus(s.status);
@@ -812,7 +877,15 @@
     return "";
   }
 
-  function sendCmd(cmd) { socket.emit("command", { cmd }); }
+  function sendCmd(cmd) {
+    if (cmd === 'quit' && !window.confirm(djCanStart
+      ? 'Quit DJ? You can start it again here.' : 'Quit DJ? This stops the DJ and dashboard.')) return;
+    socket.emit("command", { cmd });
+  }
+  function toggleDJ() {
+    document.getElementById('btn-dj-lifecycle').blur();
+    sendCmd(djCanStart && !djRunning ? 'start-dj' : 'quit');
+  }
 
   function sendAI() {
     const input = document.getElementById("ai-input");

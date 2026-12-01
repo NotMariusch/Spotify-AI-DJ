@@ -68,7 +68,8 @@ def send_command(command):
         if not config.get('url'):
             raise ValueError('NUC desktop configuration is required')
         start_remote_service(config)
-        return
+        # The service may already be up with its DJ child stopped.
+        # Also ask the persistent dashboard to start that child (idempotent).
     if not config.get('url'):
         (BASE_DIR / 'data').mkdir(exist_ok=True)
         (BASE_DIR / 'data' / 'dj_input.txt').write_text(command, encoding='utf-8')
