@@ -693,6 +693,17 @@ Windows-Clients. Linux-Desktop-Hotkeys werden nicht bereitgestellt.
 | `data/dj.lock`, `data/server.lock`, `data/voice.lock` | Prozesssperren |
 | `data/dj_input.txt`, `data/shutdown.signal` | Laufende Steuerung |
 | `data/voice.log`, `data/dj_crash.log` | Voice-Diagnosen sowie DJ-Prozess-/Beendigungsdiagnosen |
+| `data/dj_events.jsonl` und `.1` bis `.5` | Lokales Diagnoseprotokoll: bestätigte Songstarts, Musikblöcke, KI-Aufrufe mit Dauer, Versuchszahl, Ergebnis und geschätzten USD-Kosten. Automatisch angelegt, gitignored, maximal ungefähr 12 MiB. |
+
+Das Diagnoseprotokoll beginnt mit dem nächsten DJ-Prozessstart und bleibt über
+Neustarts erhalten. Zeitstempel sind in UTC; eine Session-ID trennt Prozessstarts.
+Es enthält keine Prompts, vollständigen KI-Antworten oder Zugangsdaten. Songstarts
+belegen keine vollständig gehörten Songs. `ai_finished` beschreibt den Modellaufruf
+inklusive JSON-Verarbeitung; nachfolgende Spotify-/Blockvalidierung kann noch scheitern
+(`block_failed`). Fehlende Kostendaten sind mit `unknown_cost` gekennzeichnet; ein
+fehlendes Abschlussereignis kann auf einen unterbrochenen Prozess hinweisen.
+Ältere Dateien rotieren automatisch (`.1` ist die jüngste Sicherung). Die Dateien
+bleiben ausschließlich lokal und erzeugen keine zusätzlichen Dashboard-Meldungen.
 | `.env`, `.cache-dj` | Zugangsdaten und Spotify-Token; niemals veröffentlichen |
 
 Bestehende Lern-, Cache- und Authentifizierungsdaten **nicht zur Fehlerbehebung

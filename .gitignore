@@ -14,6 +14,7 @@ data/dj_input.txt
 data/shutdown.signal
 data/.*.tmp
 data/dj_crash.log
+data/dj_events.jsonl*
 data/banned_tracks.json
 data/banned_artists.json
 data/ai_costs.json

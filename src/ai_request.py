@@ -11,6 +11,7 @@ import urllib.request
 import urllib.error
 import math
 import re
+import diagnostics
 from datetime import date
 from dataclasses import asdict, replace
 from music_request import MusicRequest, RequestValidationError, artist_key, song_key, parse_music_request, check_explicit_period, check_request_kind, preserve_refinement_selection, repeat_policy_from_text
@@ -228,6 +229,7 @@ def ask_claude(user_request: str, session_context=None) -> MusicRequest:
     return plan
 
 
+@diagnostics.model_request
 def _request_model(payload, api_key, *, timeout_seconds=MODEL_TIMEOUT_SECONDS, stage='Musikauswahl', cancel_event=None):
     from ai_costs import record as record_cost
     def check_cancelled():
@@ -250,6 +252,7 @@ def _request_model(payload, api_key, *, timeout_seconds=MODEL_TIMEOUT_SECONDS, s
     print(f'  AI: {stage} angefragt; Netzwerk-Zeitlimit {timeout_seconds}s.', flush=True)
     for attempt in range(3):
         check_cancelled()
+        diagnostics.attempt(attempt + 1)
         try:
             with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:
                 data = json.loads(resp.read().decode("utf-8"))

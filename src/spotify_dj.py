@@ -14,6 +14,7 @@ from dataclasses import replace
 from playback_state import PlaybackTracker
 from recording_match import compatible as compatible_recording, match_reason, isrc as confirmed_isrc
 from instance_lock import InstanceLock
+import diagnostics
 from json_store import write_json_atomic
 from ai_request import ask_claude, resolve_artists_to_ids, ModelRateLimitError, ModelTimeoutError
 from ai_session import AISession, is_session_reset
@@ -716,8 +717,12 @@ def start_selected(name, mode, chosen, no_judge, device_id=None):
         personal_mix.record_start(chosen)
         announcement = personal_director.confirm(chosen)
         if announcement:
+            diagnostics.emit('block_started', kind=personal_director.active.kind,
+                             title=announcement[0], direction=personal_director.active.direction)
             log_section('Standard: ' + announcement[0])
             print(announcement[1])
+    diagnostics.emit('song_started', mode=mode, artist=name, title=tracked['name'],
+                     uri=tracked.get('uri'), requested_uri=chosen.get('uri'))
     log_section("Neuer Song")
     print(f"{'Standard DJ' if mode == 'global' else 'DJ'} -> {name}")
     print(f"  {name} — {tracked['name']}")
@@ -1085,6 +1090,8 @@ def service_personal_director():
                     detail = str(error)
                     personal_director.validation_feedback = detail
                 exhausted = jobs.attempts >= jobs.MAX_ATTEMPTS
+                diagnostics.emit('block_failed', error=type(error).__name__,
+                                 attempt=jobs.attempts, retry_seconds=wait, exhausted=exhausted)
                 next_step = ('Automatische Planung beendet; Standard erneut wählen für neue Versuche.' if exhausted
                              else f'Frühestens in {wait}s erneut.')
                 print(f'  Standard: Blockplanung {detail}; vorhandener Mix läuft weiter. '
@@ -1093,6 +1100,8 @@ def service_personal_director():
             block.tracks = [t for t in block.tracks if personal_track_allowed(t)]
             if block.tracks:
                 personal_director.queued = block
+                diagnostics.emit('block_prepared', kind=block.kind, title=block.title,
+                                 direction=block.direction, tracks=len(block.tracks))
                 jobs.attempts = 0
                 personal_director.validation_feedback = None
                 print(f'  Standard: nächster Abschnitt vorbereitet — {block.title} ({len(block.tracks)} Titel).')
@@ -1659,6 +1668,8 @@ def main():
     global sp, discovered_artists
     import atexit
     acquire_lock()
+    diagnostics.configure()
+    atexit.register(diagnostics.close)
     from ai_costs import configure as configure_costs
     configure_costs()
     atexit.register(release_lock)

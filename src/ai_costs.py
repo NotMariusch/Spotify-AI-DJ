@@ -96,6 +96,8 @@ def configure():
 
 
 def record(response=None):
+    from diagnostics import response_cost
+    response_cost(response)
     # Enabled explicitly by the DJ entry point, never by imports/test fixtures.
     if ledger is not None:
         ledger.record(response)
