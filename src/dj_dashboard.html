@@ -237,6 +237,19 @@
   .mix-settings .appearance-menu { z-index: 6; left: 0; right: auto; }
   #discovery-slider { accent-color: #a78bfa; min-height: 44px; margin: 0; }
   .discovery-labels { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+  #history-open { font-size: 11px; min-height: 36px; }
+  #history-dialog { width: min(620px, calc(100vw - 32px)); max-height: 80dvh; padding: 18px;
+    color: var(--text); background: #191b27; border: 1px solid #a78bfa40; border-radius: 16px; }
+  #history-dialog::backdrop { background: #0009; backdrop-filter: blur(4px); }
+  .history-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .history-heading h2 { font-size: 16px; margin: 0; }
+  #history-list { display: grid; gap: 10px; padding: 0; list-style: none; }
+  .history-entry { padding: 12px; background: #ffffff05; border-radius: 10px; }
+  .history-entry strong { display: block; overflow-wrap: anywhere; font-size: 13px; }
+  .history-entry time { display: block; color: var(--muted); font-size: 11px; margin: 6px 0; }
+  .history-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .history-actions .btn { font-size: 11px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
+  #history-status { color: var(--muted); font-size: 12px; }
   .details-toggle:hover { background: #22212b; border-color: #696079; color: #e8e8f0; }
   .details-toggle input {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: 0;
@@ -451,7 +464,8 @@
     .log-tools { padding: 6px 14px; gap: 8px; font-size: 10px; }
     .log-tools > span { display: none; }
     .log-tools .details-toggle { min-height: 44px; }
-    #next-block { min-height: 44px; }
+    #next-block, #history-open { min-height: 44px; padding: 6px; }
+    .log-tools .details-toggle { gap: 6px; padding: 6px; }
     .mix-settings summary { min-height: 44px; }
     .mix-settings .appearance-menu { position: fixed; top: 50%; left: 50%; right: auto;
       transform: translate(-50%, -50%); max-width: calc(100vw - 48px); }
@@ -549,6 +563,7 @@
           <button class="btn" onclick="document.getElementById('mix-settings').open = false">Done</button>
         </div>
       </details>
+      <button class="btn" id="history-open" onclick="openHistory()">History</button>
       <label class="details-toggle">
         <input type="checkbox" role="switch" id="log-details" onchange="toggleLogDetails(this.checked)">
         <span class="toggle-track" aria-hidden="true"></span>
@@ -612,6 +627,14 @@
   <div class="divider"></div>
   <button class="btn playback" id="btn-playback">⏸ Paused</button>
 </footer>
+
+<dialog id="history-dialog" aria-labelledby="history-title">
+  <div class="history-heading"><h2 id="history-title">Recently played</h2>
+    <button class="btn" onclick="document.getElementById('history-dialog').close()">Close</button></div>
+  <p id="history-status" role="status">Last 100 confirmed DJ starts.</p>
+  <button class="btn" onclick="loadHistory()">Refresh</button>
+  <ol id="history-list"></ol>
+</dialog>
 
 <script>
   const BACKGROUND_KEY = 'dj-background-v1';
@@ -907,6 +930,63 @@
     if (/you said/i.test(line))                        return "dj-pick";
     if (/error|failed/.test(line.toLowerCase()))       return "error";
     return "";
+  }
+
+  let historyRevision = 0;
+  async function openHistory() {
+    document.getElementById('history-dialog').showModal();
+    await loadHistory();
+  }
+  async function loadHistory() {
+    const revision = ++historyRevision;
+    const status = document.getElementById('history-status');
+    status.textContent = 'Loading…';
+    try {
+      const response = await fetch('/history', {cache: 'no-store'});
+      if (!response.ok) throw new Error('Could not load history.');
+      const data = await response.json();
+      if (revision !== historyRevision) return;
+      renderHistory(data.tracks || []);
+      status.textContent = data.tracks?.length
+        ? 'Last 100 confirmed DJ starts. Play again keeps your current mode.'
+        : 'No songs yet. Confirmed DJ starts will appear here.';
+    } catch (error) {
+      if (revision === historyRevision) status.textContent = 'Could not load history. Try Refresh.';
+    }
+  }
+  function renderHistory(tracks) {
+    const list = document.getElementById('history-list');
+    list.replaceChildren();
+    for (const track of tracks) {
+      if (!/^[a-zA-Z0-9]{22}$/.test(track.track_id) || !/^[a-f0-9]{32}$/.test(track.id)) continue;
+      const row = document.createElement('li');
+      row.className = 'history-entry';
+      const title = document.createElement('strong');
+      title.textContent = `${track.artist} — ${track.title}`;
+      const time = document.createElement('time');
+      time.dateTime = track.time;
+      time.textContent = new Date(track.time).toLocaleString();
+      const actions = document.createElement('div');
+      actions.className = 'history-actions';
+      const play = document.createElement('button');
+      play.className = 'btn';
+      play.textContent = 'Play again';
+      play.disabled = !djRunning || !socket.connected;
+      play.onclick = () => {
+        if (!djRunning || !socket.connected) return;
+        sendCmd(`history-play:${track.id}`);
+        document.getElementById('history-dialog').close();
+      };
+      const link = document.createElement('a');
+      link.className = 'btn';
+      link.textContent = 'Open in Spotify';
+      link.href = `https://open.spotify.com/track/${track.track_id}`;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      actions.append(play, link);
+      row.append(title, time, actions);
+      list.append(row);
+    }
   }
 
   let discoverySaving = false;

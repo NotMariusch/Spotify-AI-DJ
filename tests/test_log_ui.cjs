@@ -5,6 +5,27 @@ const vm = require('node:vm');
 const html = fs.readFileSync(require('node:path').join(__dirname, '../src/dj_dashboard.html'), 'utf8');
 const code = html.slice(html.indexOf('  function appendLines('), html.indexOf('  function classifyVoice('));
 
+test('history renders titles as text, validates links and sends only the entry ID', () => {
+  const node = () => ({children: [], append(...items) {this.children.push(...items);},
+    replaceChildren() {this.children = [];}, close() {this.closed = true;}});
+  const list = node(), dialog = node(), sent = [];
+  const context = vm.createContext({document: {getElementById: id => id === 'history-list' ? list : dialog,
+    createElement: node}, djRunning: true, socket: {connected: true}, sendCmd: cmd => sent.push(cmd)});
+  vm.runInContext(html.slice(html.indexOf('  function renderHistory('), html.indexOf('  let discoverySaving')), context);
+  const track = {id: 'a'.repeat(32), track_id: 'b'.repeat(22), artist: '<script>', title: '<img>', time: '2026-12-02T12:00:00Z'};
+  context.renderHistory([track, {...track, track_id: 'javascript:alert(1)'}]);
+  assert.equal(list.children.length, 1);
+  const [title, time, actions] = list.children[0].children;
+  assert.equal(title.textContent, '<script> — <img>');
+  assert.equal(actions.children[1].href, 'https://open.spotify.com/track/' + 'b'.repeat(22));
+  actions.children[0].onclick();
+  assert.deepEqual(sent, ['history-play:' + 'a'.repeat(32)]);
+  assert.equal(dialog.closed, true);
+  context.djRunning = false;
+  context.renderHistory([track]);
+  assert.equal(list.children[0].children[2].children[0].disabled, true);
+});
+
 test('discovery slider saves once on change and reports failure without a DJ command', async () => {
   const elements = Object.fromEntries(['discovery-slider', 'discovery-status', 'discovery-label'].map(id =>
     [id, {disabled: false, textContent: '', setAttribute(name, value) { this[name] = value; }, blur() { this.blurred = true; }}]));

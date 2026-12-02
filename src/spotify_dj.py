@@ -15,6 +15,7 @@ from playback_state import PlaybackTracker
 from recording_match import compatible as compatible_recording, match_reason, isrc as confirmed_isrc
 from instance_lock import InstanceLock
 import diagnostics
+import listening_history
 from json_store import write_json_atomic
 from ai_request import ask_claude, resolve_artists_to_ids, ModelRateLimitError, ModelTimeoutError
 from ai_session import AISession, is_session_reset
@@ -682,7 +683,7 @@ def select_best_tracks(tracks, min_duration_ms=90000, allow_compilations=False):
 # PLAY FUNCTIONS
 # =====================
 
-def start_selected(name, mode, chosen, no_judge, device_id=None):
+def start_selected(name, mode, chosen, no_judge, device_id=None, replay=False):
     global _prepared_next, ai_last_artist
     _prepared_next = None
     pb = safe_play(
@@ -703,7 +704,7 @@ def start_selected(name, mode, chosen, no_judge, device_id=None):
         ai_session.record_play(name, actual)
     tracker.start(name, mode, tracked, pb, time.monotonic(), ai=no_judge,
                   trial=False)
-    if no_judge:
+    if no_judge and not replay:
         if len(ai_history_exclusions) < 2000:
             ai_history_exclusions.add(personal_identity(chosen))
         ai_recent_titles.append(normalize_title(chosen["name"]))
@@ -723,10 +724,14 @@ def start_selected(name, mode, chosen, no_judge, device_id=None):
             print(announcement[1])
     diagnostics.emit('song_started', mode=mode, artist=name, title=tracked['name'],
                      uri=tracked.get('uri'), requested_uri=chosen.get('uri'))
+    listening_history.record(tracked, name, mode)
+    if replay and mode == 'global':
+        personal_director.current_track = tracked
+        personal_director.recent.append(personal_identity(tracked))
     log_section("Neuer Song")
     print(f"{'Standard DJ' if mode == 'global' else 'DJ'} -> {name}")
     print(f"  {name} — {tracked['name']}")
-    if no_judge and ai_request_plan is not None and ai_request_plan.year_start is not None:
+    if no_judge and not replay and ai_request_plan is not None and ai_request_plan.year_start is not None:
         year = chosen.get("_dj_source_year", release_year(chosen))
         print(f"  AI year evidence: {year} ({chosen.get('_dj_era_basis', 'Spotify-Katalogdatum')})")
     print(f"CURRENT_ARTIST:{name}")
@@ -1470,6 +1475,37 @@ def track_finished(allow_early=False):
 # MAIN DJ LOOP
 # =====================
 
+def replay_history(entry_id):
+    global auto_mode, _prepared_next, _pending_selection
+    entry = listening_history.find(entry_id)
+    if entry is None:
+        status('Verlauf: Eintrag nicht mehr verfügbar')
+        return False
+    try:
+        chosen = sp.track(entry['track_id'])
+        if not chosen or not personal_track_allowed(chosen):
+            status('Verlauf: Song nicht verfügbar oder gesperrt')
+            return False
+        if not chosen.get('album', {}).get('uri') or not chosen.get('artists'):
+            status('Verlauf: Songdaten unvollständig')
+            return False
+        _prepared_next = _pending_selection = None
+        personal_director.proposal = None
+        judge_last_track(mode_switch=True)
+        tracker.control = False
+        if now_playing:
+            now_playing['confirmed'] = False
+        if auto_mode not in ('global', 'ai'):
+            auto_mode = 'global'
+            print('MODE:global')
+        diagnostics.emit('history_replay_requested', track_id=entry['track_id'])
+        return start_selected(chosen['artists'][0]['name'], auto_mode, chosen,
+                              auto_mode == 'ai', replay=True)
+    except Exception as error:
+        status(f'Verlauf: Wiederabspielen fehlgeschlagen ({type(error).__name__}); bitte erneut versuchen')
+        return False
+
+
 def standard_next_block():
     global _prepared_next
     if auto_mode != 'global' or not tracker.control or not now_playing.get('confirmed'):
@@ -1528,6 +1564,9 @@ def run_dj():
 
             elif choice == 'next-block':
                 standard_next_block()
+
+            elif choice.startswith('history-play:'):
+                replay_history(choice.partition(':')[2])
 
             elif choice == "skip":
                 log_section("Skip")

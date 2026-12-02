@@ -10,7 +10,7 @@ import zipfile
 
 DATA_FILES = ('ai_balance.json', 'ai_costs.json', 'banned_artists.json',
               'banned_tracks.json', 'discovered_artists.json', 'dj_memory.json',
-              'recent_tracks.json', 'track_cache.json', 'mix_settings.json')
+              'recent_tracks.json', 'track_cache.json', 'mix_settings.json', 'listening_history.json')
 MAX_BYTES = 256 * 1024 * 1024
 
 

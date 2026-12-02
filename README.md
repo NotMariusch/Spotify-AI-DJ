@@ -734,8 +734,16 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    NUC-Backup enthalten) und bleibt bei Neustarts erhalten. Fehlende/defekte Dateien
    verwenden Balanced. Der nächste Speichervorgang legt die Datei automatisch an.
    Live-Abnahme steht aus.
-3. [ ] **Verlauf im Dashboard:** Zuletzt gespielte Titel nachsehen, erneut abspielen
-   oder in Spotify öffnen; auch auf dem Handy gut erreichbar.
+3. [x] **Verlauf im Dashboard:** „History“ oberhalb des Logs zeigt die letzten 100
+   bestätigten DJ-Songstarts, neueste zuerst, mit lokaler Uhrzeit. „Play again“
+   prüft den Titel erneut bei Spotify und spielt ihn ohne KI-Anfrage; der bisherige
+   Modus und vorbereitete Blöcke bleiben erhalten. Ohne bisherigen Modus wird Standard
+   verwendet. Gesperrte Titel/Künstler bleiben gesperrt. „Open in Spotify“ öffnet den
+   Titel extern. Die Ansicht ist auch auf dem Handy nutzbar und per Refresh aktualisierbar.
+   `data/listening_history.json` wird automatisch angelegt, ist gitignored, im NUC-Backup
+   enthalten und bleibt über Neustarts erhalten. Erfassung beginnt ab Aktivierung;
+   externe Spotify-Wiedergaben und unbestätigte Starts werden nicht aufgenommen.
+   Songstarts belegen keine vollständig gehörten Songs. Live-Abnahme steht aus.
 4. [ ] **Session nach Neustart fortsetzen:** Richtung und zuletzt gespielte Songs
    erhalten, damit die Auswahl nach einem Neustart nicht bei null beginnt.
 5. [ ] **Sprachsteuerung direkt vom Handy:** Mikrofonbutton im Dashboard;

@@ -32,6 +32,7 @@ from shutdown_signal import ShutdownNotice
 from werkzeug.serving import make_server
 from werkzeug.middleware.proxy_fix import ProxyFix
 from mix_settings import get_level, set_level
+import listening_history
 
 BASE_DIR   = Path(__file__).resolve().parent.parent
 INPUT_FILE = BASE_DIR / "data" / "dj_input.txt"
@@ -227,6 +228,11 @@ def voice_log_endpoint():
     return "", 204
 
 
+@app.route('/history')
+def history_endpoint():
+    return {'tracks': list(reversed(listening_history.read()))}, 200, {'Cache-Control': 'no-store'}
+
+
 @app.route('/discovery_level', methods=['POST'])
 def discovery_endpoint():
     if request.headers.get('Origin') not in (None, request.host_url.rstrip('/')):
@@ -414,6 +420,11 @@ def handle_command(data):
         return
 
     mode_labels = {"5": "Standard"}
+    if cmd.startswith('history-play:'):
+        entry_id = cmd.partition(':')[2]
+        if re.fullmatch(r'[a-f0-9]{32}', entry_id) and listening_history.find(entry_id):
+            send_command(cmd)
+        return
     feedback_aliases = {'mehr davon': 'feedback-more', 'more like this': 'feedback-more',
                         'weniger davon': 'feedback-less', 'less like this': 'feedback-less',
                         'anderer musikblock': 'next-block', 'musikblock wechseln': 'next-block',
