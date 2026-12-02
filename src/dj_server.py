@@ -31,6 +31,7 @@ from instance_lock import InstanceLock
 from shutdown_signal import ShutdownNotice
 from werkzeug.serving import make_server
 from werkzeug.middleware.proxy_fix import ProxyFix
+from mix_settings import get_level, set_level
 
 BASE_DIR   = Path(__file__).resolve().parent.parent
 INPUT_FILE = BASE_DIR / "data" / "dj_input.txt"
@@ -169,6 +170,7 @@ def dashboard_state():
     snapshot['dj_running'] = dj_process is not None and dj_process.poll() is None
     snapshot['dj_stopping'] = dj_stopping
     snapshot['ai_costs'] = dashboard_costs()
+    snapshot['discovery_level'] = get_level()
     sample = snapshot.get("playback_progress")
     if sample is not None:
         sample = dict(sample)
@@ -223,6 +225,22 @@ def voice_log_endpoint():
     if msg:
         voice_log_queue.put(msg)
     return "", 204
+
+
+@app.route('/discovery_level', methods=['POST'])
+def discovery_endpoint():
+    if request.headers.get('Origin') not in (None, request.host_url.rstrip('/')):
+        return {'error': 'Access denied.'}, 403
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return {'error': 'Invalid input.'}, 400
+    try:
+        set_level(payload.get('level'))
+    except ValueError as error:
+        return {'error': str(error)}, 400
+    except OSError:
+        return {'error': 'Could not save mix setting.'}, 503
+    return {'discovery_level': payload['level']}
 
 
 @app.route('/ai_balance', methods=['POST'])

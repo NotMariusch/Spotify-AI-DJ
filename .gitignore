@@ -19,6 +19,7 @@ data/banned_tracks.json
 data/banned_artists.json
 data/ai_costs.json
 data/ai_balance.json
+data/mix_settings.json
 data/desktop_client.json
 data/desktop_client.lock
 data/desktop_client.log

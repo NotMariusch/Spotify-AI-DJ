@@ -12,7 +12,7 @@ from cryptography.fernet import Fernet
 ALLOWED = {'.env', '.cache-dj', 'config/spotify-dj.service'} | {
     'data/' + name for name in ('ai_balance.json', 'ai_costs.json', 'banned_artists.json',
         'banned_tracks.json', 'discovered_artists.json', 'dj_memory.json',
-        'recent_tracks.json', 'track_cache.json')}
+        'recent_tracks.json', 'track_cache.json', 'mix_settings.json')}
 MAX_BYTES = 256 * 1024 * 1024
 
 

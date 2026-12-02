@@ -5,6 +5,26 @@ const vm = require('node:vm');
 const html = fs.readFileSync(require('node:path').join(__dirname, '../src/dj_dashboard.html'), 'utf8');
 const code = html.slice(html.indexOf('  function appendLines('), html.indexOf('  function classifyVoice('));
 
+test('discovery slider saves once on change and reports failure without a DJ command', async () => {
+  const elements = Object.fromEntries(['discovery-slider', 'discovery-status', 'discovery-label'].map(id =>
+    [id, {disabled: false, textContent: '', setAttribute(name, value) { this[name] = value; }, blur() { this.blurred = true; }}]));
+  const calls = [];
+  const context = vm.createContext({document: {getElementById: id => elements[id]},
+    fetch: async (url, options) => { calls.push([url, JSON.parse(options.body)]); return {ok: true, json: async () => ({discovery_level: 2})}; }});
+  vm.runInContext(html.slice(html.indexOf('  let discoverySaving'), html.indexOf('  function sendCmd(')), context);
+  context.previewDiscovery('2');
+  assert.equal(elements['discovery-label'].textContent, 'Adventurous');
+  assert.equal(elements['discovery-slider']['aria-valuetext'], 'Adventurous');
+  await context.saveDiscovery('2');
+  assert.deepEqual(calls, [['/discovery_level', {level: 2}]]);
+  assert.match(elements['discovery-status'].textContent, /Saved/);
+  context.fetch = async () => { throw new Error('Offline'); };
+  await context.saveDiscovery('0');
+  assert.equal(elements['discovery-status'].textContent, 'Offline');
+  assert.equal(elements['discovery-slider'].disabled, false);
+  assert.equal(elements['discovery-slider'].blurred, true);
+});
+
 test('English UI status and local SVG icon preserve German log content', () => {
   const context = vm.createContext({});
   vm.runInContext(html.slice(html.indexOf('  function dashboardStatus('), html.indexOf('  function renderProgress(')), context);

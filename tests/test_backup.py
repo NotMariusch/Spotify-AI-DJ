@@ -22,7 +22,8 @@ from nuc_snapshot import snapshot
 def archive(extra=None):
     files = {'.env': b'TEST_ONLY=yes', '.cache-dj': b'{"test":true}',
              'config/spotify-dj.service': b'[Service]\nUser=test',
-             'data/ai_balance.json': b'{"test_balance":1}'}
+             'data/ai_balance.json': b'{"test_balance":1}',
+             'data/mix_settings.json': b'{"version":1,"discovery_level":2}'}
     files.update(extra or {})
     manifest = dict(version=1, commit='abc', files={
         name: hashlib.sha256(value).hexdigest() for name, value in files.items()})

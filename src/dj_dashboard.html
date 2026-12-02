@@ -230,6 +230,13 @@
   #next-block { font-size: 11px; min-height: 36px; border-color: #696079; color: #c4b5fd; }
   #next-block[hidden] { display: none; }
   #next-block:disabled { opacity: .4; cursor: not-allowed; }
+  .mix-settings { position: relative; }
+  .mix-settings[hidden] { display: none; }
+  .mix-settings summary { cursor: pointer; min-height: 36px; display: flex; align-items: center;
+    padding: 6px 10px; border: 1px solid #696079; border-radius: 8px; color: #c4b5fd; }
+  .mix-settings .appearance-menu { z-index: 6; left: 0; right: auto; }
+  #discovery-slider { accent-color: #a78bfa; min-height: 44px; margin: 0; }
+  .discovery-labels { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
   .details-toggle:hover { background: #22212b; border-color: #696079; color: #e8e8f0; }
   .details-toggle input {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: 0;
@@ -445,6 +452,9 @@
     .log-tools > span { display: none; }
     .log-tools .details-toggle { min-height: 44px; }
     #next-block { min-height: 44px; }
+    .mix-settings summary { min-height: 44px; }
+    .mix-settings .appearance-menu { position: fixed; top: 50%; left: 50%; right: auto;
+      transform: translate(-50%, -50%); max-width: calc(100vw - 48px); }
     .log { padding: 10px 14px; -webkit-overflow-scrolling: touch; }
     #dj-log { flex: 1 1 0; min-height: 0; }
     #voice-log { flex: none; max-height: 48px; }
@@ -527,6 +537,18 @@
       <span class="log-key-block">Block</span>
       <span class="log-key-warning">⚠ Notice</span>
       <button class="btn" id="next-block" hidden disabled onclick="sendCmd('next-block')" title="Switch to the next music block without rating this song">↻ Next block</button>
+      <details class="mix-settings" id="mix-settings" hidden>
+        <summary>Mix</summary>
+        <div class="appearance-menu">
+          <label for="discovery-slider">Discovery · <strong id="discovery-label">Balanced</strong></label>
+          <input type="range" id="discovery-slider" min="0" max="2" step="1" value="1"
+                 aria-valuetext="Balanced" oninput="previewDiscovery(this.value)" onchange="saveDiscovery(this.value)">
+          <div class="discovery-labels"><span>More familiar</span><span>More new</span></div>
+          <p>Changes future block planning. Your current and prepared blocks stay.</p>
+          <p id="discovery-status" role="status"></p>
+          <button class="btn" onclick="document.getElementById('mix-settings').open = false">Done</button>
+        </div>
+      </details>
       <label class="details-toggle">
         <input type="checkbox" role="switch" id="log-details" onchange="toggleLogDetails(this.checked)">
         <span class="toggle-track" aria-hidden="true"></span>
@@ -765,6 +787,11 @@
 
   socket.on("state", (s) => {
     renderCosts(s.ai_costs);
+    document.getElementById('mix-settings').hidden = s.mode !== 'Standard';
+    if (!discoverySaving && document.activeElement !== document.getElementById('discovery-slider')) {
+      document.getElementById('discovery-slider').value = s.discovery_level ?? 1;
+      previewDiscovery(s.discovery_level ?? 1);
+    }
     for (const id of ['feedback-more', 'feedback-less', 'next-block']) {
       document.getElementById(id).hidden = s.mode !== 'Standard';
       document.getElementById(id).disabled = s.mode !== 'Standard' || s.dj_running === false || Boolean(s.dj_stopping);
@@ -880,6 +907,33 @@
     if (/you said/i.test(line))                        return "dj-pick";
     if (/error|failed/.test(line.toLowerCase()))       return "error";
     return "";
+  }
+
+  let discoverySaving = false;
+  function previewDiscovery(value) {
+    const label = ['Familiar', 'Balanced', 'Adventurous'][Number(value)] || 'Balanced';
+    document.getElementById('discovery-label').textContent = label;
+    document.getElementById('discovery-slider').setAttribute('aria-valuetext', label);
+  }
+  async function saveDiscovery(value) {
+    const slider = document.getElementById('discovery-slider');
+    const status = document.getElementById('discovery-status');
+    discoverySaving = true;
+    slider.disabled = true;
+    status.textContent = 'Saving…';
+    try {
+      const response = await fetch('/discovery_level', {method: 'POST',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({level: Number(value)})});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not save mix setting.');
+      status.textContent = 'Saved · applies to future planning';
+    } catch (error) {
+      status.textContent = error.message || 'Could not save mix setting.';
+      slider.blur();
+    } finally {
+      slider.disabled = false;
+      discoverySaving = false;
+    }
   }
 
   function sendCmd(cmd) {

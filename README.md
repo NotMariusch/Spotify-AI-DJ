@@ -724,8 +724,16 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    den Button. Kein negatives Feedback für Song oder Künstler. Auch per Chat/Voice:
    „Musikblock wechseln“, „andere Richtung“ oder „next block“ im Standard-Modus.
    Mehrfachklicks innerhalb von drei Sekunden werden ignoriert. Live-Abnahme steht aus.
-2. [ ] **Entdeckungsgrad einstellen:** Verhältnis von vertrauter Musik und neuen
-   Entdeckungen einfach steuern, ohne zusätzliche Modi einzuführen.
+2. [x] **Entdeckungsgrad einstellen:** Im Standard-Modus öffnet „Mix“ einen Regler
+   mit Familiar, Balanced (Standard) und Adventurous. Ziel ist ein Entdeckungsblock
+   ungefähr alle fünf, drei bzw. zwei Blöcke; fehlende geeignete Quellen und lokale
+   Ersatzblöcke können davon abweichen. Entdeckungen sind Vorschläge außerhalb der
+   vorliegenden Hörhistorie, nicht garantiert noch nie gehörte Songs. Die Auswahl
+   gilt für zukünftige Planungen, ohne aktuelle/vorbereitete Blöcke zu verwerfen.
+   Sie wird automatisch in `data/mix_settings.json` gespeichert (gitignored und im
+   NUC-Backup enthalten) und bleibt bei Neustarts erhalten. Fehlende/defekte Dateien
+   verwenden Balanced. Der nächste Speichervorgang legt die Datei automatisch an.
+   Live-Abnahme steht aus.
 3. [ ] **Verlauf im Dashboard:** Zuletzt gespielte Titel nachsehen, erneut abspielen
    oder in Spotify öffnen; auch auf dem Handy gut erreichbar.
 4. [ ] **Session nach Neustart fortsetzen:** Richtung und zuletzt gespielte Songs
