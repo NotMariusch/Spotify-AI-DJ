@@ -13,6 +13,18 @@ import dj_server as server
 
 
 class StandardControlsTests(unittest.TestCase):
+    def test_next_block_is_standard_only_and_chat_alias_is_control(self):
+        with patch.object(server, 'state', {'mode': 'Standard'}), \
+             patch.object(server, 'KEEP_DASHBOARD', False), \
+             patch.object(server, 'shutdown_requested', Mock(is_set=lambda: False)), \
+             patch.object(server, 'send_command') as send:
+            server.handle_command({'cmd': 'Andere Richtung!'})
+            send.assert_called_once_with('next-block')
+            send.reset_mock()
+            server.state['mode'] = 'AI'
+            server.handle_command({'cmd': 'next-block'})
+            send.assert_not_called()
+
     def test_dashboard_routes_standard_and_plain_wishes_only(self):
         old = copy.deepcopy(server.state)
         self.addCleanup(lambda: server.state.update(old))

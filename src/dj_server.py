@@ -397,10 +397,12 @@ def handle_command(data):
 
     mode_labels = {"5": "Standard"}
     feedback_aliases = {'mehr davon': 'feedback-more', 'more like this': 'feedback-more',
-                        'weniger davon': 'feedback-less', 'less like this': 'feedback-less'}
+                        'weniger davon': 'feedback-less', 'less like this': 'feedback-less',
+                        'anderer musikblock': 'next-block', 'musikblock wechseln': 'next-block',
+                        'andere richtung': 'next-block', 'next block': 'next-block'}
     if state.get('mode') == 'Standard':
         cmd = feedback_aliases.get(cmd.casefold().strip(' .!'), cmd)
-    if cmd in ('feedback-more', 'feedback-less'):
+    if cmd in ('feedback-more', 'feedback-less', 'next-block'):
         if state.get('mode') == 'Standard':
             send_command(cmd)
         return

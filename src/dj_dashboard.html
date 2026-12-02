@@ -227,6 +227,9 @@
     background: #19191f; color: #b7b7ca; cursor: pointer; user-select: none;
     transition: background .15s, border-color .15s, color .15s;
   }
+  #next-block { font-size: 11px; min-height: 36px; border-color: #696079; color: #c4b5fd; }
+  #next-block[hidden] { display: none; }
+  #next-block:disabled { opacity: .4; cursor: not-allowed; }
   .details-toggle:hover { background: #22212b; border-color: #696079; color: #e8e8f0; }
   .details-toggle input {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: 0;
@@ -441,6 +444,7 @@
     .log-tools { padding: 6px 14px; gap: 8px; font-size: 10px; }
     .log-tools > span { display: none; }
     .log-tools .details-toggle { min-height: 44px; }
+    #next-block { min-height: 44px; }
     .log { padding: 10px 14px; -webkit-overflow-scrolling: touch; }
     #dj-log { flex: 1 1 0; min-height: 0; }
     #voice-log { flex: none; max-height: 48px; }
@@ -522,6 +526,7 @@
       <span class="log-key-song">♫ Song</span>
       <span class="log-key-block">Block</span>
       <span class="log-key-warning">⚠ Notice</span>
+      <button class="btn" id="next-block" hidden disabled onclick="sendCmd('next-block')" title="Switch to the next music block without rating this song">↻ Next block</button>
       <label class="details-toggle">
         <input type="checkbox" role="switch" id="log-details" onchange="toggleLogDetails(this.checked)">
         <span class="toggle-track" aria-hidden="true"></span>
@@ -760,9 +765,9 @@
 
   socket.on("state", (s) => {
     renderCosts(s.ai_costs);
-    for (const id of ['feedback-more', 'feedback-less']) {
+    for (const id of ['feedback-more', 'feedback-less', 'next-block']) {
       document.getElementById(id).hidden = s.mode !== 'Standard';
-      document.getElementById(id).disabled = s.mode !== 'Standard';
+      document.getElementById(id).disabled = s.mode !== 'Standard' || s.dj_running === false || Boolean(s.dj_stopping);
     }
     shuttingDown = Boolean(s.shutting_down);
     djCanStart = Boolean(s.can_start_dj);

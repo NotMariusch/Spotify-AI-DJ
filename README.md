@@ -711,6 +711,38 @@ pauschal löschen**. Vor Änderungen an solchen Dateien eine Sicherung erstellen
 Eine eventuell vorhandene alte `.cache` ist nicht der aktive DJ-Token und wird
 nicht automatisch entfernt. Laufzeitdaten und Zugangsdaten sind in `.gitignore` erfasst.
 
+## Nächste Verbesserungen
+
+Auswahl vom 2. Dezember 2026. Die Punkte werden einzeln umgesetzt und getestet;
+die Reihenfolge unten ist der Arbeitsplan, keine bereits implementierte Funktion.
+Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
+
+1. [x] **Musikblock wechseln:** „Next block“ oberhalb des Logs wechselt im Standard-Modus
+   sofort zum vorbereiteten nächsten Block. Ist keiner bereit, startet ein lokaler
+   Ersatzblock aus dem Mix; eine neue KI-Richtung ist dann noch nicht garantiert.
+   Laufende KI-Planung bleibt erhalten, es entsteht keine zusätzliche Anfrage durch
+   den Button. Kein negatives Feedback für Song oder Künstler. Auch per Chat/Voice:
+   „Musikblock wechseln“, „andere Richtung“ oder „next block“ im Standard-Modus.
+   Mehrfachklicks innerhalb von drei Sekunden werden ignoriert. Live-Abnahme steht aus.
+2. [ ] **Entdeckungsgrad einstellen:** Verhältnis von vertrauter Musik und neuen
+   Entdeckungen einfach steuern, ohne zusätzliche Modi einzuführen.
+3. [ ] **Verlauf im Dashboard:** Zuletzt gespielte Titel nachsehen, erneut abspielen
+   oder in Spotify öffnen; auch auf dem Handy gut erreichbar.
+4. [ ] **Session nach Neustart fortsetzen:** Richtung und zuletzt gespielte Songs
+   erhalten, damit die Auswahl nach einem Neustart nicht bei null beginnt.
+5. [ ] **Sprachsteuerung direkt vom Handy:** Mikrofonbutton im Dashboard;
+   Aufnahme und Übertragung auf dem iPhone einschließlich Home-App prüfen.
+6. [ ] **Abwechslung anhand der Diagnoseprotokolle verbessern:** Nach ausreichender
+   Alltagsnutzung Künstler-/Songwiederholungen, Musikblöcke und KI-Wiederholungsversuche
+   auswerten. Nur durch die Daten begründete Änderungen vornehmen. Die Protokollierung
+   ist bereits aktiv; Auswertung kann parallel zu den anderen Punkten erfolgen.
+
+**Eventuell später:** Gute Entdeckungen direkt in eine ausgewählte Spotify-Playlist
+speichern. Aktuell nicht zur Umsetzung vorgesehen.
+
+Nicht eingeplant: Geräteauswahl, „Warum dieser Song?“, Sleep-Timer, KI-Budgetlimit
+und zusätzliche automatische Verbindungswiederherstellung.
+
 ## Entwicklung und Tests
 
 ```powershell

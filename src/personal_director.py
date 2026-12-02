@@ -1,6 +1,7 @@
 """Temporary music blocks for the personal mix; worker results never start playback."""
 import json
 import os
+import time
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -58,6 +59,17 @@ class PersonalDirector:
         self.validation_feedback = None
         self.preferences = {}
         self.current_track = None
+        self.last_block_switch = float('-inf')
+
+    def next_block(self):
+        """Retire the current block without cancelling paid work or adding feedback."""
+        now = time.monotonic()
+        if self.active is None or now - self.last_block_switch < 3:
+            return False
+        self.last_block_switch = now
+        self.active.played = self.BLOCK_SIZE
+        self.proposal = None
+        return True
 
     def feedback(self, positive, track):
         if self.active is None or not track:

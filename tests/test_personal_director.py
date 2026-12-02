@@ -28,6 +28,56 @@ def response(kind='recent', artist='B', title='Recent'):
 
 
 class PersonalDirectorTests(unittest.TestCase):
+    def test_next_block_preserves_queue_paid_job_and_feedback(self):
+        p, d = pool(), director.PersonalDirector()
+        first = d.choose(p, lambda _: True)
+        d.confirm(first)
+        next_track = track('Discovery', 'C')
+        d.queued = director.MusicBlock('discovery', 'New', 'New', [next_track])
+        d.preferences = {'a': {'preference': 'more'}}
+        generation = d.jobs.generation
+        cancelled = d.jobs.cancelled
+        with patch.object(director.time, 'monotonic', return_value=100):
+            self.assertTrue(d.next_block())
+            self.assertFalse(d.next_block())
+        self.assertEqual(d.jobs.generation, generation)
+        self.assertFalse(cancelled.is_set())
+        self.assertEqual(d.preferences, {'a': {'preference': 'more'}})
+        self.assertEqual(d.choose(p, lambda _: True), next_track)
+        d.confirm(next_track)
+        self.assertEqual(d.active.kind, 'discovery')
+
+    def test_next_block_without_queue_uses_other_local_source(self):
+        p, d = pool(), director.PersonalDirector()
+        first = d.choose(p, lambda _: True)
+        d.confirm(first)
+        self.assertEqual(d.active.kind, 'favorites')
+        self.assertTrue(d.next_block())
+        second = d.choose(p, lambda _: True)
+        d.confirm(second)
+        self.assertEqual(d.active.kind, 'recent')
+        self.assertNotEqual(first, second)
+
+    def test_next_block_command_requires_owned_standard_playback(self):
+        d = director.PersonalDirector()
+        with patch.object(dj, 'personal_director', d), patch.object(dj, 'auto_mode', 'ai'), \
+             patch.object(dj, 'now_playing', {'confirmed': True}), \
+             patch.object(dj.tracker, 'control', True), patch.object(dj, 'play_global_mix') as play:
+            self.assertFalse(dj.standard_next_block())
+            play.assert_not_called()
+
+    def test_next_block_clears_prepared_old_song_before_start(self):
+        p, d = pool(), director.PersonalDirector()
+        d.confirm(d.choose(p, lambda _: True))
+        with patch.object(dj, 'personal_director', d), patch.object(dj, 'auto_mode', 'global'), \
+             patch.object(dj, 'now_playing', {'confirmed': True, 'preparation_attempted': True}), \
+             patch.object(dj, '_prepared_next', {'old': True}), \
+             patch.object(dj.tracker, 'control', True), patch.object(dj, 'play_global_mix', return_value=True) as play:
+            self.assertTrue(dj.standard_next_block())
+            self.assertIsNone(dj._prepared_next)
+            self.assertFalse(dj.now_playing['preparation_attempted'])
+            play.assert_called_once_with(interrupted=True)
+
     def test_feedback_is_temporary_invalidates_queue_and_is_idempotent(self):
         p, d = pool(), director.PersonalDirector()
         chosen = d.choose(p, lambda _: True)

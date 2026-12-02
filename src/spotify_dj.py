@@ -1470,6 +1470,19 @@ def track_finished(allow_early=False):
 # MAIN DJ LOOP
 # =====================
 
+def standard_next_block():
+    global _prepared_next
+    if auto_mode != 'global' or not tracker.control or not now_playing.get('confirmed'):
+        return False
+    if not personal_director.next_block():
+        return False
+    _prepared_next = None
+    now_playing['preparation_attempted'] = False
+    diagnostics.emit('block_switch_requested', prepared=personal_director.queued is not None)
+    print('  Standard: Musikblock wechseln; nächster vorbereiteter Abschnitt oder lokaler Ersatzmix.')
+    return play_global_mix(interrupted=True)
+
+
 def standard_feedback(positive):
     global _prepared_next
     if auto_mode != 'global' or not tracker.control or not now_playing.get('confirmed'):
@@ -1512,6 +1525,9 @@ def run_dj():
 
             elif choice in ('feedback-more', 'feedback-less'):
                 standard_feedback(choice == 'feedback-more')
+
+            elif choice == 'next-block':
+                standard_next_block()
 
             elif choice == "skip":
                 log_section("Skip")
