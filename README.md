@@ -486,7 +486,12 @@ Im AI-Modus bleiben solche Texte gewöhnliche AI-Folgeanfragen.
 
 Feedback bezieht sich auf den bestätigten Song und die aktuelle Richtung:
 Mehr bevorzugt ähnliche Musik in der nächsten Planung und den Künstler in der
-lokalen Auswahl. Weniger beendet den Abschnitt nach dem laufenden Song und
+lokalen Auswahl. Die KI priorisiert aktuelle positive Votes gegenüber einem
+Genrewechsel allein zur Abwechslung. Ein lokaler Ersatzblock beginnt nach Möglichkeit
+mit einem positiv bewerteten Künstler aus seiner Quelle, auch wenn dieser bereits
+häufiger gespielt wurde. Der unmittelbar letzte Song wird dabei nicht erzwungen;
+Sperren gelten weiterhin. Dies ist eine Künstlerpräferenz, keine lokale Genreanalyse.
+Weniger beendet den Abschnitt nach dem laufenden Song und
 bevorzugt andere Künstler und Richtungen. Es ist keine Sperre: Ist die Auswahl
 zu klein, darf der lokale Mix weiterhin auf diese Künstler zurückgreifen.
 Der aktuelle Song wird weder geskippt noch pausiert. Vorbereitete Auswahl und
@@ -786,7 +791,12 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    und Ansagen gekürzt, statt den Musikblock zu verwerfen und neue KI-Versuche
    auszulösen. Validierungsfehler enthalten jetzt ihren konkreten Grund im
    Diagnoseprotokoll; angenommene More/Less-Votes werden mit Song und Richtung erfasst.
-   Die musikalische Wirkung im lokalen Ersatzmix wird als Nächstes verbessert.
+   Nach gescheiterten Entdeckungen dürfen bekannte Quellen die KI-Planung wieder
+   in Gang bringen; die vollständige Pool-Ausschlussliste verhindert vermeintlich
+   neue Vorschläge aus nicht sichtbaren Teilen des Hörverlaufs. More erhält einen
+   bevorzugten Platz am Anfang lokaler Ersatzblöcke. Planungen protokollieren ihre
+   verwendeten Votes; lokale Ersatzblöcke werden ausdrücklich gekennzeichnet.
+   Weitere Alltagsauswertung bleibt offen.
 
 **Eventuell später:** Gute Entdeckungen direkt in eine ausgewählte Spotify-Playlist
 speichern. Aktuell nicht zur Umsetzung vorgesehen.

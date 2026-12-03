@@ -28,6 +28,37 @@ def response(kind='recent', artist='B', title='Recent'):
 
 
 class PersonalDirectorTests(unittest.TestCase):
+    def test_more_gets_local_block_slot_despite_rotation_counts(self):
+        p, d = pool(), director.PersonalDirector()
+        d.preferences = {'a': dict(preference='more')}
+        p.sources['short_term'].add(identity(p.tracks[1]))
+        p.plays[identity(p.tracks[0])] = 5
+        self.assertEqual(d.choose(p, lambda _: True), p.tracks[0])
+        # A vote cannot bypass a ban or force the exact last track again.
+        p.last_track = identity(p.tracks[0])
+        self.assertEqual(d.choose(p, lambda _: True), p.tracks[1])
+        p.last_track = None
+        self.assertEqual(d.choose(p, lambda t: t != p.tracks[0]), p.tracks[1])
+
+    def test_more_does_not_replace_prepared_ai_block_with_local_artist(self):
+        p, d = pool(), director.PersonalDirector()
+        d.preferences = {'a': dict(preference='more')}
+        d.queued = director.MusicBlock('discovery', 'New', 'New', [track('Different rap', 'C')], grounded=True)
+        self.assertEqual(d.choose(p, lambda _: True)['artists'][0]['name'], 'C')
+
+    @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
+    def test_failed_discovery_can_recover_with_known_source_without_extra_call(self):
+        history = [dict(kind='favorites'), dict(kind='recent')]
+        with patch.object(director, '_request_model', return_value=response()) as model:
+            block = director.plan_personal_block(pool(), history, [], Mock(), lambda ts: ts,
+                threading.Event(), validation_feedback='Kein passender Titel nach Spotify-Prüfung')
+        context = json.loads(json.loads(model.call_args.args[0])['messages'][0]['content'])
+        self.assertIn('recent', context['allowed_kinds'])
+        self.assertIn('favorites', context['allowed_kinds'])
+        self.assertEqual(len(context['discovery_exclusions']), len(pool().tracks))
+        self.assertEqual(block.kind, 'recent')
+        model.assert_called_once()
+
     @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
     def test_long_direction_does_not_discard_verified_songs_or_retry_model(self):
         data = response('discovery', 'C', 'New')
