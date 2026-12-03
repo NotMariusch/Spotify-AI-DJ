@@ -74,8 +74,10 @@ test('dashboard updates bar and accessibility labels, clears on disconnect', () 
     return elements.get(id);
   };
   const browser = vm.createContext({
+    DJBrowserVoice: require('../src/browser_voice.js'),
+    window: {addEventListener() {}},
     io: () => ({ on: (name, handler) => { handlers[name] = handler; }, emit() {} }),
-    document: { getElementById: element, querySelectorAll: () => [], createElement: () => ({}) },
+    document: { addEventListener() {}, getElementById: element, querySelectorAll: () => [], createElement: () => ({}) },
     performance: { now: () => now },
     setInterval: callback => intervals.push(callback),
   });

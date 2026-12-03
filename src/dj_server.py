@@ -25,7 +25,7 @@ import json
 import math
 from dotenv import load_dotenv
 from pathlib import Path
-from flask import Flask, request
+from flask import Flask, request, send_file
 from flask_socketio import SocketIO, emit
 from instance_lock import InstanceLock
 from shutdown_signal import ShutdownNotice
@@ -33,6 +33,7 @@ from werkzeug.serving import make_server
 from werkzeug.middleware.proxy_fix import ProxyFix
 from mix_settings import get_level, set_level
 import listening_history
+import browser_voice
 
 BASE_DIR   = Path(__file__).resolve().parent.parent
 INPUT_FILE = BASE_DIR / "data" / "dj_input.txt"
@@ -226,6 +227,35 @@ def voice_log_endpoint():
     if msg:
         voice_log_queue.put(msg)
     return "", 204
+
+
+@app.route('/browser_voice.js')
+def browser_voice_script():
+    return send_file(BASE_DIR / 'src' / 'browser_voice.js', mimetype='application/javascript', max_age=0)
+
+
+@app.route('/voice_transcribe', methods=['POST'])
+def browser_voice_endpoint():
+    if request.headers.get('Origin') not in (None, request.host_url.rstrip('/')):
+        return {'error': 'Access denied.'}, 403
+    if request.mimetype != 'audio/wav':
+        return {'error': 'A WAV recording is required.'}, 415
+    if request.content_length is None or request.content_length > browser_voice.MAX_BYTES:
+        return {'error': 'Recording is too large.'}, 413
+    if not browser_voice.gate.acquire(blocking=False):
+        return {'error': 'Speech recognition is busy. Please try again.'}, 429
+    try:
+        payload = request.stream.read(browser_voice.MAX_BYTES + 1)
+        text = browser_voice.transcribe(payload, request.args.get('lang', 'de-DE'))
+        return {'text': text}, 200, {'Cache-Control': 'no-store'}
+    except ValueError as error:
+        return {'error': str(error)}, 400
+    except browser_voice.sr.UnknownValueError:
+        return {'error': 'No speech understood. Please try again.'}, 422
+    except Exception:
+        return {'error': 'Speech recognition is unavailable. Please try again.'}, 503
+    finally:
+        browser_voice.gate.release()
 
 
 @app.route('/history')

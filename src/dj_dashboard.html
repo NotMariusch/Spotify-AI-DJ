@@ -320,6 +320,11 @@
     flex-shrink: 0;
   }
   .ai-input-row { display: flex; gap: 8px; }
+  .voice-tools { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .voice-tools button, .voice-tools select { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; min-height: 36px; padding: 5px 10px; font: inherit; font-size: 12px; }
+  .voice-tools button[aria-pressed="true"] { color: #ff7777; border-color: #ff7777; }
+  .voice-status { color: var(--muted); font-size: 11px; line-height: 1.4; margin-top: 4px; }
+  .voice-status:empty { display: none; }
   .ai-input {
     flex: 1;
     background: var(--bg);
@@ -487,6 +492,7 @@
     .ai-input-area { padding: 8px 12px; }
     .ai-input { font-size: 16px; min-height: 44px; }
     .send-btn { min-height: 44px; padding: 10px 14px; }
+    .voice-tools button, .voice-tools select { min-height: 44px; }
     footer { position: relative; z-index: 4; flex-shrink: 0;
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
       overflow: visible; padding: 8px 8px max(8px, env(safe-area-inset-bottom));
@@ -609,6 +615,12 @@
         <input class="ai-input" id="ai-input" placeholder="Ask the DJ anything..." autocomplete="off"/>
         <button class="send-btn" onclick="sendAI()">Send</button>
       </div>
+      <div class="voice-tools">
+        <button id="voice-button" type="button" aria-pressed="false" title="Record a request; audio is sent to Google for transcription">Mic</button>
+        <select id="voice-language" aria-label="Speech language"><option value="de-DE">DE</option><option value="en-US">EN</option></select>
+        <span class="voice-status">Audio → Google · 30s max</span>
+      </div>
+      <div id="voice-status" class="voice-status" role="status" aria-live="polite"></div>
     </div>
   </div>
 </main>
@@ -636,7 +648,29 @@
   <ol id="history-list"></ol>
 </dialog>
 
+<script src="/browser_voice.js"></script>
 <script>
+  let browserRecording = false, remoteRecording = false;
+  const voiceStatus = text => { document.getElementById('voice-status').textContent = text; };
+  const browserVoice = new DJBrowserVoice({
+    state: phase => {
+      browserRecording = phase === 'recording';
+      const button = document.getElementById('voice-button');
+      button.textContent = phase === 'idle' ? 'Mic' : phase === 'recording' ? 'Stop' : 'Cancel';
+      button.setAttribute('aria-pressed', String(browserRecording));
+      button.setAttribute('aria-label', phase === 'idle' ? 'Record voice request' : phase === 'recording' ? 'Stop recording' : 'Cancel voice request');
+      document.getElementById('voice-language').disabled = phase !== 'idle';
+      document.getElementById('rec-indicator').classList.toggle('active', browserRecording || remoteRecording);
+    },
+    message: voiceStatus,
+    result: text => {
+      const input = document.getElementById('ai-input');
+      input.value = [input.value.trim(), text.trim()].filter(Boolean).join(' ');
+    }
+  });
+  document.getElementById('voice-button').addEventListener('click', () => browserVoice.toggle(document.getElementById('voice-language').value));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && browserVoice.run) browserVoice.cancel(); });
+  window.addEventListener('pagehide', () => { if (browserVoice.run) browserVoice.cancel(); });
   const BACKGROUND_KEY = 'dj-background-v1';
   function applyBackground(value) {
     // Only local raster data, never arbitrary CSS or remote URLs.
@@ -854,7 +888,8 @@
     if (modeMap[s.mode]) document.getElementById(modeMap[s.mode])?.classList.add("active-mode");
 
     // Rec indicator
-    document.getElementById("rec-indicator").classList.toggle("active", !!s.recording);
+    remoteRecording = !!s.recording;
+    document.getElementById("rec-indicator").classList.toggle("active", remoteRecording || browserRecording);
 
     // Playback
     const pb = document.getElementById("btn-playback");
@@ -1027,6 +1062,7 @@
   }
 
   function sendAI() {
+    if (browserVoice.run) { voiceStatus('Stop or cancel the recording before sending.'); return; }
     const input = document.getElementById("ai-input");
     const val   = input.value.trim();
     if (!val) return;

@@ -597,6 +597,21 @@ Hördaten-Kontext für die automatische Blockplanung.
 
 ## Spracheingabe
 
+**Handy und Browser:** Im Dashboard auf **Mic** tippen und den Mikrofonzugriff
+erlauben. **DE / EN** wählt die Erkennungssprache. **Stop** beendet die Aufnahme
+(automatisch nach 30 Sekunden). Der erkannte Text wird an den vorhandenen Entwurf
+angehängt; erst **Send** schickt ihn an den DJ. So lassen sich Songnamen korrigieren.
+Während Berechtigungsabfrage oder Transkription bricht **Cancel** den Vorgang ab.
+Beim Wechsel in eine andere App oder beim Sperren des Handys wird abgebrochen.
+
+Auf dem iPhone die private **HTTPS-Adresse über Tailscale** in Safari oder der
+Home-App verwenden; Mikrofonaufnahme benötigt einen sicheren Browserkontext.
+Audio wird vom Browser über den NUC an Google zur Spracherkennung geschickt,
+auf dem NUC nur im Speicher verarbeitet und nicht als Datei oder Diagnoseprotokoll
+gespeichert. Dies nutzt dieselbe Erkennung wie der Windows-Client, ohne zusätzliche
+Anthropic-Anfrage bis zum Senden. Falls die Aufnahme im Browser nicht funktioniert,
+kann weiterhin die Diktierfunktion der iPhone-Tastatur verwendet werden.
+
 Der gemeinsame Windows-Client startet `scripts/dj_voice.py` mit derselben
 `.venv` und schreibt Diagnosen nach `data/desktop_client.log`. Ein verfügbares
 PC-Mikrofon und Mikrofonzugriff für den Prozess sind erforderlich. Auf dem NUC
@@ -759,8 +774,10 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    `data/standard_session.json` wird automatisch angelegt, bleibt lokal/gitignored
    und ist im NUC-Backup enthalten. Fehlende/ungültige Dateien starten einen frischen
    Mix. KI-Gesprächsverläufe werden nicht gespeichert. Live-Abnahme steht aus.
-5. [ ] **Sprachsteuerung direkt vom Handy:** Mikrofonbutton im Dashboard;
-   Aufnahme und Übertragung auf dem iPhone einschließlich Home-App prüfen.
+5. [x] **Sprachsteuerung direkt vom Handy:** Mic/Stop/Cancel und DE/EN im Dashboard;
+   kurze Browseraufnahme, Transkription über den NUC, Text vor Send korrigierbar.
+   Berechtigungsfehler, Abbruch, Uploadgrenzen und Erkennungsfehler sind getestet.
+   Live-Abnahme auf dem iPhone einschließlich Home-App steht aus.
 6. [ ] **Abwechslung anhand der Diagnoseprotokolle verbessern:** Nach ausreichender
    Alltagsnutzung Künstler-/Songwiederholungen, Musikblöcke und KI-Wiederholungsversuche
    auswerten. Nur durch die Daten begründete Änderungen vornehmen. Die Protokollierung
