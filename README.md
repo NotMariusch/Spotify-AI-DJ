@@ -782,6 +782,11 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    Alltagsnutzung Künstler-/Songwiederholungen, Musikblöcke und KI-Wiederholungsversuche
    auswerten. Nur durch die Daten begründete Änderungen vornehmen. Die Protokollierung
    ist bereits aktiv; Auswertung kann parallel zu den anderen Punkten erfolgen.
+   Erste Auswertung am 03.12.: Zu lange KI-Richtungsbeschreibungen werden wie Titel
+   und Ansagen gekürzt, statt den Musikblock zu verwerfen und neue KI-Versuche
+   auszulösen. Validierungsfehler enthalten jetzt ihren konkreten Grund im
+   Diagnoseprotokoll; angenommene More/Less-Votes werden mit Song und Richtung erfasst.
+   Die musikalische Wirkung im lokalen Ersatzmix wird als Nächstes verbessert.
 
 **Eventuell später:** Gute Entdeckungen direkt in eine ausgewählte Spotify-Playlist
 speichern. Aktuell nicht zur Umsetzung vorgesehen.

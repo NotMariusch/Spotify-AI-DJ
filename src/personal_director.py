@@ -238,10 +238,15 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
     if not tracks:
         raise RequestValidationError('Kein passender Titel für den nächsten persönlichen Musikblock.')
     title, intro = block_description(kind, tracks)
-    direction = data.get('direction', '').strip()
+    direction = compact_text(data.get('direction', ''), 80)
     if direction:
         intro += ' KI-Richtung: ' + direction + '.'
     return MusicBlock(kind, title, intro, tracks, grounded=True, direction=direction)
+
+
+def compact_text(text, limit):
+    text = ' '.join(text.split())
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + '…'
 
 
 def validate_block(data, evidence, kinds, recent):
@@ -251,8 +256,8 @@ def validate_block(data, evidence, kinds, recent):
         fail('Antwort muss ein JSON-Objekt sein.')
     if set(data) - {'direction'} != {'kind', 'title', 'intro', 'songs'}:
         fail('Antwortfelder müssen kind, title, intro und songs sein.')
-    if 'direction' in data and (not isinstance(data['direction'], str) or not 1 <= len(data['direction'].strip()) <= 80):
-        fail('direction muss 1 bis 80 Zeichen enthalten.')
+    if 'direction' in data and (not isinstance(data['direction'], str) or not data['direction'].strip()):
+        fail('direction muss nichtleerer Text sein.')
     if data['kind'] not in kinds:
         fail('Abschnittstyp nicht erlaubt; erlaubt: ' + ', '.join(kinds) + '.')
     if not isinstance(data['songs'], list) or not 1 <= len(data['songs']) <= 6:
@@ -262,8 +267,7 @@ def validate_block(data, evidence, kinds, recent):
         if not isinstance(data[field], str) or not data[field].strip():
             fail(field + ' muss nichtleerer Text sein.')
         # Presentation length is not a reason to discard verified music or pay for another call.
-        text = ' '.join(data[field].split())
-        labels[field] = text if len(text) <= limit else text[:limit - 1].rstrip() + '…'
+        labels[field] = compact_text(data[field], limit)
     evidence_keys = {(artist_key(t['artist']), song_key(t['title'])): t for t in evidence}
     selected, artists, anchors = {}, set(), set()
     excluded = dict(known=0, recent=0, artists=0, source=0)

@@ -1100,6 +1100,7 @@ def service_personal_director():
                     personal_director.validation_feedback = detail
                 exhausted = jobs.attempts >= jobs.MAX_ATTEMPTS
                 diagnostics.emit('block_failed', error=type(error).__name__,
+                                 detail=str(error) if isinstance(error, RequestValidationError) else None,
                                  attempt=jobs.attempts, retry_seconds=wait, exhausted=exhausted)
                 next_step = ('Automatische Planung beendet; Standard erneut wählen für neue Versuche.' if exhausted
                              else f'Frühestens in {wait}s erneut.')
@@ -1545,6 +1546,10 @@ def standard_feedback(positive):
         return False
     if not personal_director.feedback(positive, personal_director.current_track):
         return False
+    track = personal_director.current_track
+    diagnostics.emit('session_feedback', preference='more' if positive else 'less',
+                     artist=track['artists'][0]['name'], title=track['name'],
+                     direction=personal_director.active.direction)
     save_standard_session()
     _prepared_next = None
     now_playing['preparation_attempted'] = False

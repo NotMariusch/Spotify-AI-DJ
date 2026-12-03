@@ -28,6 +28,36 @@ def response(kind='recent', artist='B', title='Recent'):
 
 
 class PersonalDirectorTests(unittest.TestCase):
+    @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
+    def test_long_direction_does_not_discard_verified_songs_or_retry_model(self):
+        data = response('discovery', 'C', 'New')
+        data['direction'] = 'Druckvoller introspektiver Rap mit emotionalem Gewicht und melodischen Refrains ' * 3
+        with patch.object(director, '_request_model', return_value=data) as model, \
+             patch.object(director, 'resolve_artists_to_ids', return_value=[('C', 'id')]), \
+             patch.object(director, 'resolve_song_wishes', return_value=([('C', track('New', 'C'))], [])) as resolve:
+            block = director.plan_personal_block(pool(), [], [], Mock(), lambda ts: ts, threading.Event())
+        self.assertEqual(len(block.direction), 80)
+        self.assertTrue(block.direction.endswith('…'))
+        self.assertEqual(block.tracks[0]['name'], 'New')
+        model.assert_called_once()
+        resolve.assert_called_once()
+
+    def test_invalid_direction_types_still_rejected(self):
+        for value in (None, [], {}, 123, '  '):
+            data = response()
+            data['direction'] = value
+            with self.assertRaises(director.RequestValidationError):
+                director.validate_block(data, director.history_snapshot(pool()), ['recent'], [])
+
+    def test_validation_diagnostic_records_specific_reason(self):
+        d = director.PersonalDirector()
+        d.jobs.attempts = 1
+        d.jobs.results.put((d.jobs.generation, None, director.RequestValidationError('Block ungültig: Testgrund')))
+        with patch.object(dj, 'personal_director', d), patch.object(dj, 'auto_mode', 'global'), \
+             patch.dict(os.environ, {'ANTHROPIC_API_KEY': ''}), patch.object(dj.diagnostics, 'emit') as emit:
+            dj.service_personal_director()
+        self.assertEqual(emit.call_args.kwargs['detail'], 'Block ungültig: Testgrund')
+
     def test_next_block_preserves_queue_paid_job_and_feedback(self):
         p, d = pool(), director.PersonalDirector()
         first = d.choose(p, lambda _: True)
