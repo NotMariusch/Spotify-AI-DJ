@@ -21,6 +21,7 @@ data/ai_costs.json
 data/ai_balance.json
 data/mix_settings.json
 data/listening_history.json
+data/standard_session.json
 data/desktop_client.json
 data/desktop_client.lock
 data/desktop_client.log

@@ -16,6 +16,7 @@ from recording_match import compatible as compatible_recording, match_reason, is
 from instance_lock import InstanceLock
 import diagnostics
 import listening_history
+from standard_session import SessionStore
 from json_store import write_json_atomic
 from ai_request import ask_claude, resolve_artists_to_ids, ModelRateLimitError, ModelTimeoutError
 from ai_session import AISession, is_session_reset
@@ -68,6 +69,7 @@ ai_refill = BackgroundPool()
 ai_refill_seen = set()
 personal_mix = PersonalMix()
 personal_director = PersonalDirector()
+_standard_store = None
 ai_history_exclusions = set()
 ai_song_queue = []  # Explicit wishes only; consume after confirmed playback.
 ai_song_cycle = ()  # Validated ordered requests; repeats never add other songs.
@@ -728,6 +730,8 @@ def start_selected(name, mode, chosen, no_judge, device_id=None, replay=False):
     if replay and mode == 'global':
         personal_director.current_track = tracked
         personal_director.recent.append(personal_identity(tracked))
+    if mode == 'global':
+        save_standard_session()
     log_section("Neuer Song")
     print(f"{'Standard DJ' if mode == 'global' else 'DJ'} -> {name}")
     print(f"  {name} — {tracked['name']}")
@@ -1105,6 +1109,7 @@ def service_personal_director():
             block.tracks = [t for t in block.tracks if personal_track_allowed(t)]
             if block.tracks:
                 personal_director.queued = block
+                save_standard_session()
                 diagnostics.emit('block_prepared', kind=block.kind, title=block.title,
                                  direction=block.direction, tracks=len(block.tracks))
                 jobs.attempts = 0
@@ -1475,6 +1480,19 @@ def track_finished(allow_early=False):
 # MAIN DJ LOOP
 # =====================
 
+def save_standard_session():
+    if _standard_store is not None and auto_mode == 'global':
+        _standard_store.save(personal_director, personal_mix)
+
+
+def restore_standard_session():
+    if _standard_store is not None and _standard_store.restore(personal_director, personal_mix):
+        title = personal_director.active.title if personal_director.active else 'Dein Mix'
+        print(f'  Standard: Gespeicherte Session geladen — {title}.')
+        return True
+    return False
+
+
 def replay_history(entry_id):
     global auto_mode, _prepared_next, _pending_selection
     entry = listening_history.find(entry_id)
@@ -1512,6 +1530,7 @@ def standard_next_block():
         return False
     if not personal_director.next_block():
         return False
+    save_standard_session()
     _prepared_next = None
     now_playing['preparation_attempted'] = False
     diagnostics.emit('block_switch_requested', prepared=personal_director.queued is not None)
@@ -1526,6 +1545,7 @@ def standard_feedback(positive):
         return False
     if not personal_director.feedback(positive, personal_director.current_track):
         return False
+    save_standard_session()
     _prepared_next = None
     now_playing['preparation_attempted'] = False
     print('  Standard: ' + ('Mehr davon' if positive else 'Weniger davon') +
@@ -1552,7 +1572,10 @@ def run_dj():
 
             if choice in ('quit', '5') or choice.startswith('ai:'):
                 ai_refill.reset()
+                save_standard_session()
                 personal_director.reset()
+                if choice == '5':
+                    restore_standard_session()
                 ai_refill_seen.clear()
 
             if choice == "quit":
@@ -1720,11 +1743,14 @@ def run_dj():
         time.sleep(playback_poll_interval())
 
 def main():
-    global sp, discovered_artists
+    global sp, discovered_artists, _standard_store
     import atexit
     acquire_lock()
     diagnostics.configure()
     atexit.register(diagnostics.close)
+    _standard_store = SessionStore()
+    restore_standard_session()
+    atexit.register(save_standard_session)
     from ai_costs import configure as configure_costs
     configure_costs()
     atexit.register(release_lock)

@@ -84,6 +84,8 @@ class StandardControlsTests(unittest.TestCase):
             stack.enter_context(patch('atexit.register'))
             stack.enter_context(patch('ai_costs.configure'))
             stack.enter_context(patch('diagnostics.configure'))
+            stack.enter_context(patch.object(dj, '_standard_store', None))
+            stack.enter_context(patch.object(dj, 'SessionStore', return_value=Mock(restore=Mock(return_value=False))))
             stack.enter_context(patch.object(dj, 'sp', None))
             stack.enter_context(patch.object(dj, 'discovered_artists', {}))
             stack.enter_context(patch.object(dj, 'run_dj', side_effect=SystemExit))

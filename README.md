@@ -401,7 +401,10 @@ kürzlich gehörte Songs ergänzen sie. Der DJ bevorzugt weniger oft in dieser S
 gespielte Titel und wechselt Künstler, wenn geeignete Alternativen vorhanden sind.
 Über Abschnittsgrenzen hinweg dürfen kleine Pools wiederholen. Sperren und Versionsfilter gelten weiterhin.
 
-Die Auswahl bleibt im RAM. Beim erneuten Einstieg wird sie höchstens stündlich
+Der vollständige Hördaten-Pool bleibt im RAM. Die aktive Standard-Session wird
+separat lokal gespeichert: Blöcke, Musikrichtung, zuletzt gewählte Titel,
+Rotation und Feedback werden nach einem Neustart wieder geladen. Die Wiedergabe
+beginnt erst nach Auswahl von Standard. Beim erneuten Einstieg wird der Pool höchstens stündlich
 aktualisiert; automatische Übergänge verwenden den vorhandenen Pool. Bei einer
 fehlgeschlagenen Aktualisierung bleibt eine bereits geladene Auswahl erhalten.
 Fehlen Rechte oder passende Songs, gibt es keinen stillen Rückfall auf den alten
@@ -415,7 +418,7 @@ diese temporären AI-Markierungen nicht mehr vorhanden.
 
 ### Dynamische Musikabschnitte
 
-„Standard“ startet sofort mit einer lokalen Auswahl. Mit eingerichtetem
+„Standard“ setzt eine gespeicherte Auswahl fort oder startet mit einem frischen lokalen Mix. Mit eingerichtetem
 `ANTHROPIC_API_KEY` plant Claude während der Wiedergabe jeweils einen nächsten
 Abschnitt: Favoriten aus deinen Top-Listen, zuletzt gehörte Musik oder neue
 Empfehlungen mit Bezug zu deinen Hördaten. Die KI wählt dafür eine musikalische
@@ -490,11 +493,11 @@ Der aktuelle Song wird weder geskippt noch pausiert. Vorbereitete Auswahl und
 veraltete Hintergrundplanung werden verworfen; wiederholtes identisches
 Feedback zum selben Song startet keine neue Planung.
 
-Bis zu acht aktuelle Künstler-Feedbacks samt Song und Richtung werden nur im
-Arbeitsspeicher gehalten und bei der nächsten Planung an Claude übergeben.
-Ein Gegenfeedback ersetzt die vorherige Entscheidung. Erneutes Wählen von
-Standard, eine AI-Anfrage oder ein Neustart löscht das Feedback. Es werden
-keine dauerhaften Lerngewichte, Präferenzdateien oder AI-Künstlerpools verändert.
+Bis zu acht aktuelle Künstler-Feedbacks samt Song und Richtung werden mit der
+Standard-Session lokal gespeichert und bei der nächsten Planung an Claude übergeben.
+Ein Gegenfeedback ersetzt die vorherige Entscheidung. Beim Wechsel zu AI wird die
+Standard-Session aufbewahrt und beim nächsten Standard-Start wieder geladen; auch
+ein Neustart erhält sie. Es werden keine dauerhaften Lerngewichte oder AI-Künstlerpools verändert.
 
 ## AI-Modus: spontane Wünsche
 
@@ -744,8 +747,18 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    enthalten und bleibt über Neustarts erhalten. Erfassung beginnt ab Aktivierung;
    externe Spotify-Wiedergaben und unbestätigte Starts werden nicht aufgenommen.
    Songstarts belegen keine vollständig gehörten Songs. Live-Abnahme steht aus.
-4. [ ] **Session nach Neustart fortsetzen:** Richtung und zuletzt gespielte Songs
-   erhalten, damit die Auswahl nach einem Neustart nicht bei null beginnt.
+4. [x] **Standard-Session nach Neustart fortsetzen:** Aktiver und vorbereiteter Block,
+   Musikrichtung, bis zu 24 zuletzt gewählte Titel, vier Blockbeschreibungen,
+   Künstlerrotation und More/Less-Feedback bleiben erhalten. Gespeichert wird nach
+   bestätigten Starts, vorbereiteten Blöcken und Feedback; auch beim Wechsel zu AI
+   bleibt die Standard-Session gespeichert. „Standard“ setzt diese Auswahl fort.
+   Ein Neustart startet keine Wiedergabe und übernimmt weder Gerät noch alte
+   Playback-Bestätigung. Ein bereits gestarteter Titel wird als gespielt behandelt;
+   es gibt kein sekundengenaues Fortsetzen. Spotify-Hördaten werden frisch geladen,
+   aktuelle Sperren gelten weiterhin. Die atomar geschriebene Datei
+   `data/standard_session.json` wird automatisch angelegt, bleibt lokal/gitignored
+   und ist im NUC-Backup enthalten. Fehlende/ungültige Dateien starten einen frischen
+   Mix. KI-Gesprächsverläufe werden nicht gespeichert. Live-Abnahme steht aus.
 5. [ ] **Sprachsteuerung direkt vom Handy:** Mikrofonbutton im Dashboard;
    Aufnahme und Übertragung auf dem iPhone einschließlich Home-App prüfen.
 6. [ ] **Abwechslung anhand der Diagnoseprotokolle verbessern:** Nach ausreichender

@@ -24,7 +24,8 @@ def archive(extra=None):
              'config/spotify-dj.service': b'[Service]\nUser=test',
              'data/ai_balance.json': b'{"test_balance":1}',
              'data/mix_settings.json': b'{"version":1,"discovery_level":2}',
-             'data/listening_history.json': b'[]'}
+             'data/listening_history.json': b'[]',
+             'data/standard_session.json': b'{"version":1}'}
     files.update(extra or {})
     manifest = dict(version=1, commit='abc', files={
         name: hashlib.sha256(value).hexdigest() for name, value in files.items()})
