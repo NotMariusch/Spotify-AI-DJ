@@ -825,3 +825,12 @@ nicht die Live-Prüfung von OAuth, Geräten, Mikrofon und musikalischer Qualitä
 Nach Playback-Änderungen insbesondere Start, Skip, Pause/Fortsetzen, natürlichen
 Übergang, manuellen Songwechsel und Gerätewechsel prüfen. Für Referenz-Anfragen
 auch Hintergrund-Nachladen und einen Anfragewechsel während des Nachladens testen.
+
+### Mobile Bedienung
+
+Auf schmalen Displays bleiben Playing/Paused, Skip, More und Less direkt erreichbar.
+Das Drei-Punkte-Menü enthält Standard, Start/Quit DJ und die Sperraktionen. Settings
+bündelt Mix, Log-Details, Kosten/Guthaben, Hintergrund und Sprachwahl. Beim Schreiben
+blenden sich Kopfzeile und Wiedergabesteuerung aus. Maus-Hover gilt nur mit einer
+feinen, hoverfähigen Zeigereingabe; Touch-Tipps hinterlassen keinen Button-Fokus.
+Aktive Modi, Aufnahme und eingeschaltete Optionen behalten ihre Statusfarbe.

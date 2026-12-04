@@ -250,12 +250,14 @@
   .history-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   .history-actions .btn { font-size: 11px; min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; }
   #history-status { color: var(--muted); font-size: 12px; }
+  @media (hover: hover) and (pointer: fine) {
   .details-toggle:hover { background: #22212b; border-color: #696079; color: #e8e8f0; }
+  }
   .details-toggle input {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: 0;
     opacity: 0; overflow: hidden;
   }
-  .details-toggle:focus-within { outline: 2px solid #c4b5fd; outline-offset: 3px; }
+  .details-toggle:has(input:focus-visible) { outline: 2px solid #c4b5fd; outline-offset: 3px; }
   .details-toggle .toggle-track {
     position: relative; flex-shrink: 0; width: 30px; height: 18px;
     border: 1px solid #5b5b6d; border-radius: 20px; background: #30303c;
@@ -351,7 +353,9 @@
     cursor: pointer;
     transition: opacity 0.2s;
   }
+  @media (hover: hover) and (pointer: fine) {
   .send-btn:hover { opacity: 0.85; }
+  }
 
   /* FOOTER */
   footer {
@@ -377,19 +381,24 @@
     transition: all 0.15s;
     flex-shrink: 0;
   }
+  @media (hover: hover) and (pointer: fine) {
   .btn:hover               { border-color: var(--accent); color: var(--accent); }
+  }
+  @media (hover: hover) and (pointer: fine) {
   .btn.mode:hover          { border-color: var(--accent); color: var(--accent); }
+  }
   .btn.active-mode         { border-color: var(--accent); color: var(--accent); background: rgba(29,185,84,0.08); }
   .btn.skip                { border-color: var(--warn); color: var(--warn); }
+  @media (hover: hover) and (pointer: fine) {
   .btn.skip:hover          { background: rgba(245,158,11,0.1); }
+  }
   .btn.ban                 { border-color: var(--accent2); color: var(--accent2); }
+  @media (hover: hover) and (pointer: fine) {
   .btn.ban:hover           { background: rgba(255,77,77,0.1); }
+  }
   .btn.quit                { border-color: #444; color: var(--muted); }
   @media (hover: hover) and (pointer: fine) {
     .btn.quit:hover { border-color: var(--accent2); color: var(--accent2); }
-  }
-  @media (hover: none) {
-    .btn.quit:hover { border-color: #444; color: var(--muted); }
   }
   .btn.playback            { cursor: default; }
   .divider { width:1px; height:24px; background:var(--border); flex-shrink:0; }
@@ -426,7 +435,7 @@
   .appearance summary { list-style: none; cursor: pointer; color: var(--muted); font-size: 11px;
     padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; }
   .appearance summary::-webkit-details-marker { display: none; }
-  .appearance summary:hover, .appearance[open] summary { color: var(--text); border-color: #a78bfa60; }
+  .appearance[open] summary { color: var(--text); border-color: #a78bfa60; }
   header { position: relative; z-index: 2; }
   .appearance-menu { position: absolute; right: 0; top: calc(100% + 12px); width: 280px;
     padding: 16px; border-radius: 14px; background: #191b27; border: 1px solid #a78bfa30;
@@ -437,7 +446,9 @@
     border: 1px solid #a78bfa40; border-radius: 7px; padding: 7px; cursor: pointer; }
   .balance-editor { position: relative; }
   .balance-editor summary { cursor: pointer; color: #c4b5fd; list-style: none; padding: 4px 6px; border-radius: 6px; }
+  @media (hover: hover) and (pointer: fine) {
   .balance-editor summary:hover { background: #a78bfa18; }
+  }
   .balance-editor .appearance-menu { top: auto; bottom: calc(100% + 12px); right: 0; z-index: 3;
     width: min(300px, 80vw); }
   .balance-editor input { margin: 8px 0; padding: 8px; }
@@ -455,7 +466,9 @@
   .appearance-menu p { line-height: 1.65; }
   .appearance-menu [role="status"]:empty { display: none; }
   .appearance-menu .btn { background: #a78bfa0d; border-color: #a78bfa38; color: #ddd6fe; }
+  @media (hover: hover) and (pointer: fine) {
   .appearance-menu .btn:hover { background: #a78bfa20; border-color: #a78bfa80; }
+  }
   .mix-settings > summary, .appearance > summary, .balance-editor > summary {
     list-style: none; display: flex; align-items: center; gap: 9px;
     transition: color .15s, border-color .15s, background .15s;
@@ -474,8 +487,7 @@
     border: 1px solid #a78bfa30; border-radius: 10px; color: #d7d2e8;
     box-shadow: inset 0 1px 0 #ffffff06;
   }
-  .mix-settings > summary:hover, .mix-settings[open] > summary,
-  .voice-tools button:hover, .voice-tools select:hover { background: #a78bfa18; border-color: #a78bfa80; color: #eee9ff; }
+  .mix-settings[open] > summary { background: #a78bfa18; border-color: #a78bfa80; color: #eee9ff; }
   #discovery-label { float: right; padding: 2px 9px; border-radius: 20px;
     background: #a78bfa18; color: #c4b5fd; font-size: 10px; font-weight: 500; }
   #discovery-slider {
@@ -516,7 +528,9 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23b9afce' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 8px center;
   }
+  @media (hover: hover) and (pointer: fine) {
   .voice-tools select:hover { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23d7d2e8' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
+  }
   .voice-tools option { background: #1d1e2b; color: #eeebf7; }
   .voice-tools select:disabled { opacity: .45; cursor: default; }
   .voice-tools > .voice-status { margin: 0 0 0 3px; font-size: 10px; }
@@ -594,6 +608,47 @@
     footer .btn:disabled { opacity: .4; cursor: not-allowed; }
     footer .ban { order: 7; }
   }
+
+  .mobile-only { display: none; }
+  .mobile-sheet { width: min(440px, calc(100vw - 24px)); max-height: 85dvh; overflow-y: auto;
+    color: var(--text); background: #171923; border: 1px solid #a78bfa40; border-radius: 20px; padding: 18px; }
+  .mobile-sheet::backdrop { background: #05060bbd; backdrop-filter: blur(5px); }
+  .mobile-sheet section { padding: 14px 0; border-top: 1px solid var(--border); margin-top: 14px; }
+  .mobile-sheet h3 { font-size: 11px; color: var(--muted); font-weight: 500; width: 100%; margin: 0 0 12px; }
+  .mobile-sheet .btn, .mobile-sheet summary { min-height: 44px; }
+  #mobile-action-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+  #mobile-action-buttons .mode-group { display: contents; }
+  @media (max-width: 760px) {
+    .mobile-only { display: inline-flex; align-items: center; justify-content: center; }
+    header { padding: 10px 14px; gap: 8px; }
+    .now-playing { padding-top: 8px; }
+    .np-artist, .np-track { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .log-tools { flex-wrap: nowrap; padding: 4px 12px; }
+    .panel-header { padding: 10px 14px; }
+    footer { grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; padding: 8px; }
+    footer .playback { order: 0; }
+    footer .skip { order: 1; }
+    #feedback-more { order: 2; }
+    #feedback-less { order: 3; }
+    footer .actions-trigger { order: 4; }
+    .ai-input-area { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+    .ai-input-row { display: contents; }
+    .ai-input { grid-column: 1 / -1; width: 100%; min-width: 0; }
+    .send-btn { grid-column: 2; grid-row: 2; }
+    .voice-tools { grid-column: 1; grid-row: 2; margin: 0; }
+    .voice-tools > .voice-status { font-size: 9px; }
+    #voice-status { grid-column: 1 / -1; }
+    .mobile-sheet .appearance-menu { position: static; transform: none; width: 100%; max-width: none;
+      max-height: none; margin-top: 8px; box-shadow: none; }
+    .mobile-sheet .ai-costs { display: grid; gap: 12px; padding: 0; background: none; border: 0; }
+    .mobile-sheet .ai-costs > span:first-child { display: none; }
+    .mobile-sheet .balance-editor { margin-left: 0; }
+    .mobile-sheet .details-toggle { margin: 12px 0 0; }
+    body.chat-editing header, body.chat-editing footer, body.chat-editing #voice-log { display: none; }
+    body.chat-editing { grid-template-rows: minmax(0, 1fr); }
+    body.chat-editing main { grid-template-rows: minmax(0, 1fr) auto; }
+    .ai-input:focus-visible { outline: none; box-shadow: 0 0 0 1px var(--accent3); }
+  }
 </style>
 </head>
 <body>
@@ -619,6 +674,7 @@
     <div class="rec-dot"></div>REC
   </div>
   <div class="mode-badge" id="mode-badge">—</div>
+  <button class="btn mobile-only" onclick="openMobilePanel('mobile-settings')">Settings</button>
   <details class="appearance">
     <summary>◐ Look</summary>
     <div class="appearance-menu">
@@ -709,6 +765,7 @@
 </main>
 
 <footer>
+  <button class="btn mobile-only actions-trigger" onclick="openMobilePanel('mobile-actions')" aria-label="More DJ actions">•••</button>
   <div class="mode-group">
     <button class="btn mode" id="btn-5"  onclick="sendCmd('5')">Standard</button>
   </div>
@@ -723,6 +780,17 @@
   <button class="btn playback" id="btn-playback">⏸ Paused</button>
 </footer>
 
+<dialog id="mobile-settings" class="mobile-sheet" aria-labelledby="settings-title">
+  <div class="history-heading"><h2 id="settings-title">Settings</h2><button class="btn" onclick="this.closest('dialog').close()">Close</button></div>
+  <section id="mobile-mix"><h3>Mix & log</h3></section>
+  <section id="mobile-costs"><h3>AI costs</h3></section>
+  <section id="mobile-look"><h3>Appearance</h3></section>
+  <section class="voice-tools" id="mobile-voice"><h3>Voice language</h3></section>
+</dialog>
+<dialog id="mobile-actions" class="mobile-sheet" aria-labelledby="actions-title">
+  <div class="history-heading"><h2 id="actions-title">DJ actions</h2><button class="btn" onclick="this.closest('dialog').close()">Close</button></div>
+  <div id="mobile-action-buttons"></div>
+</dialog>
 <dialog id="history-dialog" aria-labelledby="history-title">
   <div class="history-heading"><h2 id="history-title">Recently played</h2>
     <button class="btn" onclick="document.getElementById('history-dialog').close()">Close</button></div>
@@ -733,6 +801,52 @@
 
 <script src="/browser_voice.js"></script>
 <script>
+
+  function openMobilePanel(id) { document.getElementById(id).showModal(); }
+  function setupMobileLayout() {
+    // Relocate the same controls: state, listeners and IDs stay intact at either width.
+    const mobileLayout = window.matchMedia('(max-width: 760px)');
+    const mobileMoves = [
+      ['.appearance', 'mobile-look'], ['.ai-costs', 'mobile-costs'],
+      ['#mix-settings', 'mobile-mix'], ['.details-toggle', 'mobile-mix'],
+      ['#voice-language', 'mobile-voice'], ['footer .mode-group', 'mobile-action-buttons'],
+      ['footer .quit', 'mobile-action-buttons'],
+      ...Array.from(document.querySelectorAll('footer .ban'), node => [node, 'mobile-action-buttons'])
+    ].map(([selector, target]) => {
+      const node = typeof selector === 'string' ? document.querySelector(selector) : selector;
+      const slot = document.createComment('desktop control position');
+      node.before(slot);
+      return {node, slot, target: document.getElementById(target)};
+    });
+    function updateMobileLayout() {
+      for (const {node, slot, target} of mobileMoves) {
+        if (mobileLayout.matches) target.append(node); else slot.after(node);
+      }
+      if (!mobileLayout.matches) {
+        document.querySelectorAll('.mobile-sheet[open]').forEach(dialog => dialog.close());
+        document.body.classList.remove('chat-editing');
+      }
+    }
+    mobileLayout.addEventListener('change', updateMobileLayout);
+    updateMobileLayout();
+    const chatInput = document.getElementById('ai-input');
+    chatInput.addEventListener('focus', () => {
+      if (mobileLayout.matches) document.body.classList.add('chat-editing');
+    });
+    // Let Send/Mic receive the tap before the layout expands after keyboard dismissal.
+    chatInput.addEventListener('blur', () => setTimeout(() => {
+      if (document.activeElement !== chatInput) document.body.classList.remove('chat-editing');
+    }, 180));
+    // Pointer taps should not leave a button focused; keyboard focus remains accessible.
+    document.addEventListener('pointerup', event => {
+      if (event.pointerType !== 'touch') return;
+      const control = event.target.closest('button, summary');
+      if (control) setTimeout(() => { if (document.activeElement === control) control.blur(); }, 0);
+    });
+
+  }
+  if (window.matchMedia) setupMobileLayout();
+
   let browserRecording = false, remoteRecording = false;
   const voiceStatus = text => { document.getElementById('voice-status').textContent = text; };
   const browserVoice = new DJBrowserVoice({
