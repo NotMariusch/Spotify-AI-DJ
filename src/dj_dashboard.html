@@ -442,6 +442,88 @@
     width: min(300px, 80vw); }
   .balance-editor input { margin: 8px 0; padding: 8px; }
   .balance-editor button { margin-top: 4px; }
+  /* Shared control surfaces: match the history dialog without losing native keyboard/touch input. */
+  :root { color-scheme: dark; }
+  .appearance-menu {
+    background: linear-gradient(145deg, #242333, #171923 75%);
+    border-color: #a78bfa38; border-radius: 16px;
+    box-shadow: 0 18px 48px #0009, inset 0 1px 0 #ffffff08;
+  }
+  .appearance-menu > strong, .appearance-menu > label {
+    display: block; color: #eeebf7; font-size: 12px; font-weight: 500;
+  }
+  .appearance-menu p { line-height: 1.65; }
+  .appearance-menu [role="status"]:empty { display: none; }
+  .appearance-menu .btn { background: #a78bfa0d; border-color: #a78bfa38; color: #ddd6fe; }
+  .appearance-menu .btn:hover { background: #a78bfa20; border-color: #a78bfa80; }
+  .mix-settings > summary, .appearance > summary, .balance-editor > summary {
+    list-style: none; display: flex; align-items: center; gap: 9px;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .mix-settings > summary::-webkit-details-marker,
+  .balance-editor > summary::-webkit-details-marker { display: none; }
+  .mix-settings > summary::after, .appearance > summary::after, .balance-editor > summary::after {
+    content: ''; width: 5px; height: 5px; border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor; transform: rotate(45deg); margin: -3px 2px 0;
+    opacity: .7; transition: transform .15s;
+  }
+  .mix-settings[open] > summary::after, .appearance[open] > summary::after,
+  .balance-editor[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
+  .mix-settings > summary, .voice-tools button, .voice-tools select {
+    background: linear-gradient(180deg, #252432, #1a1b25);
+    border: 1px solid #a78bfa30; border-radius: 10px; color: #d7d2e8;
+    box-shadow: inset 0 1px 0 #ffffff06;
+  }
+  .mix-settings > summary:hover, .mix-settings[open] > summary,
+  .voice-tools button:hover, .voice-tools select:hover { background: #a78bfa18; border-color: #a78bfa80; color: #eee9ff; }
+  #discovery-label { float: right; padding: 2px 9px; border-radius: 20px;
+    background: #a78bfa18; color: #c4b5fd; font-size: 10px; font-weight: 500; }
+  #discovery-slider {
+    appearance: none; -webkit-appearance: none; width: 100%; background: transparent;
+    height: 44px; cursor: pointer; outline-offset: 0; touch-action: pan-y;
+  }
+  #discovery-slider::-webkit-slider-runnable-track {
+    height: 6px; border-radius: 6px;
+    background: linear-gradient(90deg, #428771, #9680c9 50%, #c4a4ff);
+    box-shadow: 0 0 0 1px #ffffff0a, 0 2px 8px #0004;
+  }
+  #discovery-slider::-moz-range-track {
+    height: 6px; border-radius: 6px;
+    background: linear-gradient(90deg, #428771, #9680c9 50%, #c4a4ff);
+    box-shadow: 0 0 0 1px #ffffff0a, 0 2px 8px #0004;
+  }
+  #discovery-slider::-webkit-slider-thumb {
+    appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px;
+    border-radius: 50%; border: 4px solid #ddd3fa; background: #625180;
+    box-shadow: 0 0 0 4px #a78bfa20, 0 2px 6px #0008;
+  }
+  #discovery-slider::-moz-range-thumb {
+    box-sizing: border-box; width: 20px; height: 20px;
+    border-radius: 50%; border: 4px solid #ddd3fa; background: #625180;
+    box-shadow: 0 0 0 4px #a78bfa20, 0 2px 6px #0008;
+  }
+  #discovery-slider:disabled { opacity: .45; cursor: wait; }
+  .discovery-labels { font-size: 10px; padding: 0 2px; color: #a7a3b9; }
+  .voice-tools { gap: 7px; flex-wrap: wrap; }
+  .voice-tools button { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; min-width: 70px; justify-content: center; }
+  .voice-tools button::before { content: ''; width: 12px; height: 14px; background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Crect x='5' y='1' width='6' height='11' rx='3' fill='black'/%3E%3Cpath d='M2 9v1a6 6 0 0 0 12 0V9M8 16v3M5 19h6' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .voice-tools button[aria-pressed="true"] { background: #fb718518; color: #fda4af; border-color: #fb718580; }
+  .voice-tools button[aria-pressed="true"]::before { mask: none; width: 8px; height: 8px; border-radius: 2px; }
+  .voice-tools select {
+    appearance: none; -webkit-appearance: none; padding: 5px 25px 5px 11px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23b9afce' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center;
+  }
+  .voice-tools select:hover { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='m3 4.5 3 3 3-3' fill='none' stroke='%23d7d2e8' stroke-width='1.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; }
+  .voice-tools option { background: #1d1e2b; color: #eeebf7; }
+  .voice-tools select:disabled { opacity: .45; cursor: default; }
+  .voice-tools > .voice-status { margin: 0 0 0 3px; font-size: 10px; }
+  @media (prefers-reduced-motion: reduce) {
+    .mix-settings > summary, .appearance > summary, .balance-editor > summary,
+    .mix-settings > summary::after, .appearance > summary::after, .balance-editor > summary::after { transition: none; }
+  }
   :focus-visible { outline: 2px solid var(--accent3); outline-offset: 3px; }
   @media (max-width: 760px) {
     /* Keep requests and controls visible; only the two histories scroll. */
@@ -493,6 +575,7 @@
     .ai-input { font-size: 16px; min-height: 44px; }
     .send-btn { min-height: 44px; padding: 10px 14px; }
     .voice-tools button, .voice-tools select { min-height: 44px; }
+    .voice-tools select { font-size: 16px; }
     footer { position: relative; z-index: 4; flex-shrink: 0;
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
       overflow: visible; padding: 8px 8px max(8px, env(safe-area-inset-bottom));
@@ -560,7 +643,7 @@
       <details class="mix-settings" id="mix-settings" hidden>
         <summary>Mix</summary>
         <div class="appearance-menu">
-          <label for="discovery-slider">Discovery · <strong id="discovery-label">Balanced</strong></label>
+          <label for="discovery-slider">Discovery <strong id="discovery-label">Balanced</strong></label>
           <input type="range" id="discovery-slider" min="0" max="2" step="1" value="1"
                  aria-valuetext="Balanced" oninput="previewDiscovery(this.value)" onchange="saveDiscovery(this.value)">
           <div class="discovery-labels"><span>More familiar</span><span>More new</span></div>

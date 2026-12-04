@@ -218,6 +218,8 @@ sichtbarer Chat-Eingabe und zweireihiger Bedienleiste am unteren Bildschirmrand.
 More und Less bleiben mobil sichtbar und sind außerhalb des Standard-Modus deaktiviert.
 Die Desktop-Hotkey-Hilfe wird dort ausgeblendet. Eingabefelder und Buttons sind
 für Touch-Bedienung vergrößert; das Desktop-Layout bleibt erhalten.
+Discovery-Regler, Aufklappmenüs und Mikrofon-/Sprachauswahl nutzen ein gemeinsames
+dunkles Design mit violetten Akzenten, sichtbarem Tastaturfokus und Touch-Flächen.
 
 ## Verschlüsselte NUC-Backups auf Windows
 
