@@ -812,6 +812,29 @@
 <script src="/browser_voice.js"></script>
 <script>
 
+  // Dismiss only a tap that starts and ends on the backdrop, never a drag from a control.
+  let backdropPress = null;
+  function isDialogBackdrop(event) {
+    const dialog = event.target;
+    if (dialog.tagName !== 'DIALOG' || !dialog.open) return false;
+    const rect = dialog.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom;
+  }
+  document.addEventListener('pointerdown', event => {
+    backdropPress = event.isPrimary && event.button === 0 && isDialogBackdrop(event)
+      ? {dialog: event.target, x: event.clientX, y: event.clientY} : null;
+  });
+  document.addEventListener('pointercancel', () => { backdropPress = null; });
+  document.addEventListener('click', event => {
+    const press = backdropPress;
+    backdropPress = null;
+    if (press && press.dialog === event.target && isDialogBackdrop(event) &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) < 12) {
+      event.target.close();
+    }
+  });
+
   function openMobilePanel(id) { document.getElementById(id).showModal(); }
   function setupMobileLayout() {
     // Relocate the same controls: state, listeners and IDs stay intact at either width.

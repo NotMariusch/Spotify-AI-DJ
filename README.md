@@ -837,3 +837,6 @@ feinen, hoverfähigen Zeigereingabe; Touch-Tipps hinterlassen keinen Button-Foku
 Aktive Modi, Aufnahme und eingeschaltete Optionen behalten ihre Statusfarbe.
 Menüs öffnen mit Fokus auf der Überschrift, damit Close nicht als ausgewählt erscheint;
 Tastatur-Fokus auf Bedienelementen bleibt sichtbar.
+
+Settings, DJ actions und History schließen auch durch einen Tipp auf den
+abgedunkelten Hintergrund. Ziehen oder Scrollen aus dem Menü heraus schließt es nicht.
