@@ -705,7 +705,7 @@
       <span class="log-key-song">♫ Song</span>
       <span class="log-key-block">Block</span>
       <span class="log-key-warning">⚠ Notice</span>
-      <button class="btn" id="next-block" hidden disabled onclick="sendCmd('next-block')" title="Switch to the next music block without rating this song">↻ Next block</button>
+      <button class="btn" id="next-block" hidden disabled onclick="sendCmd('next-block', this)" title="Switch to the next music block without rating this song">↻ Next block</button>
       <details class="mix-settings" id="mix-settings" hidden>
         <summary>Mix</summary>
         <div class="appearance-menu">
@@ -777,15 +777,15 @@
 <footer>
   <button class="btn mobile-only actions-trigger" onclick="openMobilePanel('mobile-actions')" aria-label="More DJ actions">•••</button>
   <div class="mode-group">
-    <button class="btn mode" id="btn-5"  onclick="sendCmd('5')">Standard</button>
+    <button class="btn mode" id="btn-5"  onclick="sendCmd('5', this)">Standard</button>
   </div>
   <div class="divider"></div>
-  <button class="btn skip" onclick="sendCmd('skip')">⏭ Skip</button>
-  <button class="btn" id="feedback-more" hidden disabled onclick="sendCmd('feedback-more')" title="Available in Standard mode: prefer similar music">＋ More</button>
-  <button class="btn" id="feedback-less" hidden disabled onclick="sendCmd('feedback-less')" title="Available in Standard mode: change direction after this track">− Less</button>
-  <button class="btn ban"  onclick="sendCmd('ban-artist')">✕ Ban Artist</button>
-  <button class="btn ban"  onclick="sendCmd('ban')">✕ Ban Track</button>
-  <button class="btn quit" id="btn-dj-lifecycle" onclick="toggleDJ()">Quit DJ</button>
+  <button class="btn skip" onclick="sendCmd('skip', this)">⏭ Skip</button>
+  <button class="btn" id="feedback-more" hidden disabled onclick="sendCmd('feedback-more', this)" title="Available in Standard mode: prefer similar music">＋ More</button>
+  <button class="btn" id="feedback-less" hidden disabled onclick="sendCmd('feedback-less', this)" title="Available in Standard mode: change direction after this track">− Less</button>
+  <button class="btn ban"  onclick="sendCmd('ban-artist', this)">✕ Ban Artist</button>
+  <button class="btn ban"  onclick="sendCmd('ban', this)">✕ Ban Track</button>
+  <button class="btn quit" id="btn-dj-lifecycle" onclick="toggleDJ(this)">Quit DJ</button>
   <div class="divider"></div>
   <button class="btn playback" id="btn-playback">⏸ Paused</button>
 </footer>
@@ -1239,7 +1239,7 @@
       play.disabled = !djRunning || !socket.connected;
       play.onclick = () => {
         if (!djRunning || !socket.connected) return;
-        sendCmd(`history-play:${track.id}`);
+        sendCmd(`history-play:${track.id}`, play);
         document.getElementById('history-dialog').close();
       };
       const link = document.createElement('a');
@@ -1281,14 +1281,20 @@
     }
   }
 
-  function sendCmd(cmd) {
+  function sendCmd(cmd, button) {
     if (cmd === 'quit' && !window.confirm(djCanStart
       ? 'Quit DJ? You can start it again here.' : 'Quit DJ? This stops the DJ and dashboard.')) return;
     socket.emit("command", { cmd });
+    // Briefly acknowledge the input without changing focus or implying DJ success.
+    button?.animate?.([
+      { backgroundColor: 'rgba(167, 139, 250, .25)', boxShadow: 'inset 0 0 0 1px var(--accent3)' },
+      { backgroundColor: 'rgba(167, 139, 250, .25)', boxShadow: 'inset 0 0 0 1px var(--accent3)', offset: .6 },
+      { backgroundColor: 'rgba(167, 139, 250, 0)', boxShadow: 'inset 0 0 0 1px transparent' },
+    ], { duration: 360 });
   }
-  function toggleDJ() {
+  function toggleDJ(button) {
     document.getElementById('btn-dj-lifecycle').blur();
-    sendCmd(djCanStart && !djRunning ? 'start-dj' : 'quit');
+    sendCmd(djCanStart && !djRunning ? 'start-dj' : 'quit', button);
   }
 
   function sendAI() {
