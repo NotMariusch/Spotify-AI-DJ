@@ -58,6 +58,12 @@ class PersonalDirectorTests(unittest.TestCase):
         self.assertEqual(len(context['discovery_exclusions']), len(pool().tracks))
         self.assertEqual(block.kind, 'recent')
         model.assert_called_once()
+        payload = json.loads(model.call_args.args[0])
+        schema = payload['output_config']['format']['schema']
+        self.assertEqual(payload['output_config']['format']['type'], 'json_schema')
+        self.assertFalse(schema['additionalProperties'])
+        self.assertEqual(set(schema['required']), {'kind', 'title', 'intro', 'direction', 'songs'})
+        self.assertEqual(schema['properties']['songs']['items']['properties']['based_on']['type'], 'integer')
 
     @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
     def test_long_direction_does_not_discard_verified_songs_or_retry_model(self):

@@ -797,6 +797,9 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    bevorzugten Platz am Anfang lokaler Ersatzblöcke. Planungen protokollieren ihre
    verwendeten Votes; lokale Ersatzblöcke werden ausdrücklich gekennzeichnet.
    Weitere Alltagsauswertung bleibt offen.
+   Die Blockplanung fordert außerdem strukturierte JSON-Ausgaben über das
+   API-Antwortschema an; Quellen, Songanzahl, Referenzindizes und Spotify-Treffer
+   werden danach weiterhin lokal validiert.
 
 **Eventuell später:** Gute Entdeckungen direkt in eine ausgewählte Spotify-Playlist
 speichern. Aktuell nicht zur Umsetzung vorgesehen.
