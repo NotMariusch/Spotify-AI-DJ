@@ -221,7 +221,7 @@
   .log-line.detail { color: #9b9bb3; font-size: 11px; }
   #dj-log:not(.show-details) .detail { display: none; }
   .log-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 11px; color: #b7b7ca; }
-  .log-tools .details-toggle {
+  .details-toggle {
     position: relative; margin-left: auto; display: inline-flex; align-items: center;
     gap: 10px; padding: 7px 10px; border: 1px solid #353542; border-radius: 8px;
     background: #19191f; color: #b7b7ca; cursor: pointer; user-select: none;
@@ -238,10 +238,11 @@
   #discovery-slider { accent-color: #a78bfa; min-height: 44px; margin: 0; }
   .discovery-labels { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
   #history-open { font-size: 11px; min-height: 36px; }
-  #history-dialog { width: min(620px, calc(100vw - 32px)); max-height: 80dvh; padding: 18px;
+  #history-dialog { margin: auto; width: min(620px, calc(100vw - 32px)); max-height: 80dvh; padding: 18px;
     color: var(--text); background: #191b27; border: 1px solid #a78bfa40; border-radius: 16px; }
   #history-dialog::backdrop { background: #0009; backdrop-filter: blur(4px); }
   .history-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .history-heading h2:focus { outline: none; }
   .history-heading h2 { font-size: 16px; margin: 0; }
   #history-list { display: grid; gap: 10px; padding: 0; list-style: none; }
   .history-entry { padding: 12px; background: #ffffff05; border-radius: 10px; }
@@ -610,23 +611,30 @@
   }
 
   .mobile-only { display: none; }
-  .mobile-sheet { width: min(440px, calc(100vw - 24px)); max-height: 85dvh; overflow-y: auto;
+  .mobile-sheet { margin: auto; width: min(440px, calc(100vw - 24px)); max-height: 85dvh; overflow-y: auto;
     color: var(--text); background: #171923; border: 1px solid #a78bfa40; border-radius: 20px; padding: 18px; }
   .mobile-sheet::backdrop { background: #05060bbd; backdrop-filter: blur(5px); }
-  .mobile-sheet section { padding: 14px 0; border-top: 1px solid var(--border); margin-top: 14px; }
+  .mobile-sheet section { padding: 12px 0 0; border-top: 1px solid var(--border); margin-top: 12px; }
   .mobile-sheet h3 { font-size: 11px; color: var(--muted); font-weight: 500; width: 100%; margin: 0 0 12px; }
   .mobile-sheet .btn, .mobile-sheet summary { min-height: 44px; }
   #mobile-action-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
-  #mobile-action-buttons .mode-group { display: contents; }
+  #mobile-action-buttons .quit { grid-column: 1 / -1; }
   @media (max-width: 760px) {
     .mobile-only { display: inline-flex; align-items: center; justify-content: center; }
     header { padding: 10px 14px; gap: 8px; }
-    .now-playing { padding-top: 8px; }
+    .now-playing { padding-top: 8px; grid-template-columns: minmax(0, 1fr) auto; }
+    .np-artist { grid-column: 1; grid-row: 1; }
+    .np-track { grid-column: 1; grid-row: 2; }
+    #mobile-playback { grid-column: 2; grid-row: 1 / 3; align-self: center; }
+    #mobile-playback .playback { padding: 6px 8px; font-size: 10px; white-space: nowrap; border-radius: 20px; }
+    .mobile-sheet .history-heading { margin-bottom: 4px; }
+    .mobile-sheet #mobile-voice { display: flex; align-items: center; justify-content: space-between; }
+    .mobile-sheet #mobile-voice h3 { width: auto; margin: 0; }
     .np-artist, .np-track { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .log-tools { flex-wrap: nowrap; padding: 4px 12px; }
     .panel-header { padding: 10px 14px; }
     footer { grid-template-columns: repeat(4, minmax(0, 1fr)) 44px; padding: 8px; }
-    footer .playback { order: 0; }
+    footer .mode { order: 0; }
     footer .skip { order: 1; }
     #feedback-more { order: 2; }
     #feedback-less { order: 3; }
@@ -640,10 +648,11 @@
     #voice-status { grid-column: 1 / -1; }
     .mobile-sheet .appearance-menu { position: static; transform: none; width: 100%; max-width: none;
       max-height: none; margin-top: 8px; box-shadow: none; }
-    .mobile-sheet .ai-costs { display: grid; gap: 12px; padding: 0; background: none; border: 0; }
+    .mobile-sheet .ai-costs { display: grid; gap: 8px; padding: 0; background: none; border: 0; }
+    .mobile-sheet .ai-costs > span { display: flex; justify-content: space-between; gap: 16px; font-size: 12px; }
     .mobile-sheet .ai-costs > span:first-child { display: none; }
     .mobile-sheet .balance-editor { margin-left: 0; }
-    .mobile-sheet .details-toggle { margin: 12px 0 0; }
+    .mobile-sheet .details-toggle { display: flex; min-height: 44px; margin: 8px 0 0; padding: 10px 12px; }
     body.chat-editing header, body.chat-editing footer, body.chat-editing #voice-log { display: none; }
     body.chat-editing { grid-template-rows: minmax(0, 1fr); }
     body.chat-editing main { grid-template-rows: minmax(0, 1fr) auto; }
@@ -661,6 +670,7 @@
     <span class="np-artist" id="now-artist">—</span>
     <span class="np-sep" id="now-sep" style="display:none">—</span>
     <span class="np-track" id="now-track"></span>
+    <div id="mobile-playback" class="mobile-only"></div>
   </div>
   <div class="playback-progress is-stale" id="playback-progress" title="No playback data">
     <span class="progress-time" id="progress-elapsed">--:--</span>
@@ -781,18 +791,18 @@
 </footer>
 
 <dialog id="mobile-settings" class="mobile-sheet" aria-labelledby="settings-title">
-  <div class="history-heading"><h2 id="settings-title">Settings</h2><button class="btn" onclick="this.closest('dialog').close()">Close</button></div>
+  <div class="history-heading"><h2 id="settings-title" tabindex="-1" autofocus>Settings</h2><button class="btn" onclick="this.closest('dialog').close()">Close</button></div>
   <section id="mobile-mix"><h3>Mix & log</h3></section>
   <section id="mobile-costs"><h3>AI costs</h3></section>
   <section id="mobile-look"><h3>Appearance</h3></section>
   <section class="voice-tools" id="mobile-voice"><h3>Voice language</h3></section>
 </dialog>
 <dialog id="mobile-actions" class="mobile-sheet" aria-labelledby="actions-title">
-  <div class="history-heading"><h2 id="actions-title">DJ actions</h2><button class="btn" onclick="this.closest('dialog').close()">Close</button></div>
+  <div class="history-heading"><h2 id="actions-title" tabindex="-1" autofocus>DJ actions</h2><button class="btn" onclick="this.closest('dialog').close()">Close</button></div>
   <div id="mobile-action-buttons"></div>
 </dialog>
 <dialog id="history-dialog" aria-labelledby="history-title">
-  <div class="history-heading"><h2 id="history-title">Recently played</h2>
+  <div class="history-heading"><h2 id="history-title" tabindex="-1" autofocus>Recently played</h2>
     <button class="btn" onclick="document.getElementById('history-dialog').close()">Close</button></div>
   <p id="history-status" role="status">Last 100 confirmed DJ starts.</p>
   <button class="btn" onclick="loadHistory()">Refresh</button>
@@ -809,7 +819,7 @@
     const mobileMoves = [
       ['.appearance', 'mobile-look'], ['.ai-costs', 'mobile-costs'],
       ['#mix-settings', 'mobile-mix'], ['.details-toggle', 'mobile-mix'],
-      ['#voice-language', 'mobile-voice'], ['footer .mode-group', 'mobile-action-buttons'],
+      ['#voice-language', 'mobile-voice'], ['#btn-playback', 'mobile-playback'],
       ['footer .quit', 'mobile-action-buttons'],
       ...Array.from(document.querySelectorAll('footer .ban'), node => [node, 'mobile-action-buttons'])
     ].map(([selector, target]) => {

@@ -828,9 +828,12 @@ auch Hintergrund-Nachladen und einen Anfragewechsel während des Nachladens test
 
 ### Mobile Bedienung
 
-Auf schmalen Displays bleiben Playing/Paused, Skip, More und Less direkt erreichbar.
-Das Drei-Punkte-Menü enthält Standard, Start/Quit DJ und die Sperraktionen. Settings
+Auf schmalen Displays bleiben Standard, Skip, More und Less direkt erreichbar.
+Playing/Paused steht neben dem aktuellen Song. Das Drei-Punkte-Menü enthält
+Start/Quit DJ und die Sperraktionen. Settings
 bündelt Mix, Log-Details, Kosten/Guthaben, Hintergrund und Sprachwahl. Beim Schreiben
 blenden sich Kopfzeile und Wiedergabesteuerung aus. Maus-Hover gilt nur mit einer
 feinen, hoverfähigen Zeigereingabe; Touch-Tipps hinterlassen keinen Button-Fokus.
 Aktive Modi, Aufnahme und eingeschaltete Optionen behalten ihre Statusfarbe.
+Menüs öffnen mit Fokus auf der Überschrift, damit Close nicht als ausgewählt erscheint;
+Tastatur-Fokus auf Bedienelementen bleibt sichtbar.

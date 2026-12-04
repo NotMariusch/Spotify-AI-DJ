@@ -31,9 +31,12 @@ test('mobile menus preserve the same controls and restore desktop positions', ()
   assert.equal(get('footer .quit').parent, 'mobile-action-buttons');
   assert.equal(get('.ai-costs').parent, 'mobile-costs');
   assert.equal(get('#voice-language').parent, 'mobile-voice');
+  assert.equal(get('#btn-playback').parent, 'mobile-playback');
+  assert.equal(get('footer .mode-group').parent, 'desktop');
   media.matches = false; media.change();
   assert.equal(get('footer .quit').parent, 'footer .quit');
   assert.equal(get('.ai-costs').parent, '.ai-costs');
+  assert.equal(get('#btn-playback').parent, '#btn-playback');
   assert.equal(get('dialog').closed, true);
   media.matches = true; media.change();
   assert.equal(get('footer .quit').parent, 'mobile-action-buttons');
