@@ -37,6 +37,8 @@ class SessionTests(unittest.TestCase):
         restored, pool = PersonalDirector(), PersonalMix()
         self.assertTrue(self.store.restore(restored, pool))
         self.assertEqual(restored.active.direction, 'Lauter Gitarrenrock')
+        self.assertEqual(restored.active.block_id, self.director.active.block_id)
+        self.assertEqual(restored.queued.block_id, self.director.queued.block_id)
         self.assertEqual(restored.active.played, 1)
         self.assertEqual(restored.preferences, self.director.preferences)
         self.assertEqual(list(restored.history), list(self.director.history))
@@ -55,6 +57,19 @@ class SessionTests(unittest.TestCase):
         restored, pool = PersonalDirector(), PersonalMix()
         self.store.restore(restored, pool)
         self.assertEqual(restored.choose(pool, lambda t: t != self.two), self.three)
+
+    def test_legacy_checkpoint_keeps_played_discovery_exclusions(self):
+        self.store.save(self.director, self.pool)
+        data = json.loads(self.path.read_text())
+        data['active'].pop('block_id')
+        data['queued'].pop('block_id')
+        self.path.write_text(json.dumps(data))
+        restored, pool = PersonalDirector(), PersonalMix()
+        self.assertTrue(self.store.restore(restored, pool))
+        self.assertEqual(len(restored.active.block_id), 32)
+        restored.active = None
+        restored.queued = MusicBlock('discovery', 'Stale', 'Stale', [self.one, self.three])
+        self.assertEqual(restored.choose(pool, lambda _: True), self.three)
 
     def test_corrupt_checkpoint_never_partially_mutates_state(self):
         self.store.save(self.director, self.pool)

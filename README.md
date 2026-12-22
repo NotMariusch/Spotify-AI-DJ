@@ -799,6 +799,22 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    bevorzugten Platz am Anfang lokaler Ersatzblöcke. Planungen protokollieren ihre
    verwendeten Votes; lokale Ersatzblöcke werden ausdrücklich gekennzeichnet.
    Weitere Alltagsauswertung bleibt offen.
+   Auswertung vom 22.12.: Vorbereitete und aktive Blöcke werden bei jeder Auswahl
+   erneut gegen die letzten 24 Standard-Titel geprüft. Sind keine frischen Titel
+   verfügbar, erweitert der lokale Ersatzmix die Quelle und verwendet nötigenfalls
+   die am längsten nicht gespielten Songs. Der letzte Song wird nur dann erneut
+   gewählt, wenn kein anderer erlaubter Titel im gesamten Pool verfügbar ist.
+   Discovery schließt zusätzlich alle Songs mit gespeicherten Standard-Abspielungen
+   aus (bis zu 1000 Identitäten im Session-Checkpoint, auch nach Neustarts).
+   Die begrenzten KI-Quellenstichproben bevorzugen nicht kürzlich gespielte und
+   seltener gestartete Songs, damit geeignete Titel hinter den ersten zwölf
+   Quelleinträgen sichtbar bleiben. Kleine Blöcke werden nicht beliebig aufgefüllt.
+   Liefert Discovery nach der Spotify-Prüfung keinen geeigneten Song, wird nach
+   Möglichkeit ein lokaler Favoriten-/Recent-Block ohne weitere KI-Anfrage
+   vorbereitet und als Ersatz protokolliert. Fehlen auch dort frische Titel,
+   bleiben die begrenzten Wiederholungsversuche mit Wartezeit erhalten.
+   Blockvorbereitung protokolliert konkrete Kandidaten; Block- und Songstarts
+   erhalten eine über Neustarts gespeicherte Block-ID für die nächste Auswertung.
    Die Blockplanung fordert außerdem strukturierte JSON-Ausgaben über das
    API-Antwortschema an; Quellen, Songanzahl, Referenzindizes und Spotify-Treffer
    werden danach weiterhin lokal validiert.

@@ -28,6 +28,89 @@ def response(kind='recent', artist='B', title='Recent'):
 
 
 class PersonalDirectorTests(unittest.TestCase):
+    def test_prepared_block_rechecks_tracks_played_since_planning(self):
+        p, d = pool(), director.PersonalDirector()
+        one, two = p.tracks
+        d.queued = director.MusicBlock('favorites', 'Prepared', 'Prepared', [one, two])
+        # The current block played this song after the next block was prepared.
+        d.recent.append(identity(one))
+        p.record_start(one)
+        self.assertEqual(d.choose(p, lambda _: True), two)
+
+    def test_stale_single_song_block_uses_fresh_pool_instead_of_repeating(self):
+        p, d = pool(), director.PersonalDirector()
+        one, two = p.tracks
+        d.recent.append(identity(one))
+        p.record_start(one)
+        d.queued = director.MusicBlock('favorites', 'Stale', 'Stale', [one])
+        self.assertEqual(d.choose(p, lambda _: True), two)
+        self.assertIsNone(d.queued)
+
+    def test_small_pool_relaxes_to_oldest_and_keeps_bans(self):
+        p, d = pool(), director.PersonalDirector()
+        third = track('Third', 'C')
+        p.tracks.append(third)
+        for t in p.tracks:
+            d.recent.append(identity(t))
+            p.record_start(t)
+        self.assertEqual(d.choose(p, lambda _: True), p.tracks[0])
+        self.assertEqual(d.choose(p, lambda t: t != p.tracks[0]), p.tracks[1])
+        # A truly single-song allowed pool can still continue.
+        self.assertEqual(d.choose(p, lambda t: t == third), third)
+
+    def test_source_sample_does_not_hide_unplayed_songs_after_first_twelve(self):
+        p = pool()
+        p.tracks = [track(str(i), 'A') for i in range(20)]
+        p.sources = {'short_term': {identity(t) for t in p.tracks}}
+        recent = [identity(t) for t in p.tracks[:12]]
+        evidence = director.history_snapshot(p, recent)
+        eligible = [t['title'] for t in evidence if (t['artist'].lower(), t['title']) not in recent]
+        self.assertEqual(eligible, [str(i) for i in range(12, 20)])
+
+    @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
+    def test_discovery_excludes_previously_played_song_outside_pool_and_recent(self):
+        p = pool()
+        old = track('Old discovery', 'C')
+        p.record_start(old)
+        with patch.object(director, '_request_model', return_value=response('discovery', 'C', 'Old discovery')) as model, \
+             patch.object(director, 'resolve_artists_to_ids', return_value=[('C', 'id')]), \
+             patch.object(director, 'resolve_song_wishes', return_value=([('C', old)], [])):
+            block = director.plan_personal_block(p, [], [], Mock(), lambda ts: ts, threading.Event())
+        self.assertNotIn(old, block.tracks)
+        self.assertEqual(block.kind, 'favorites')
+        self.assertFalse(block.grounded)
+        self.assertEqual(block.direction, '')
+        model.assert_called_once()
+        payload = json.loads(model.call_args.args[0])
+        context = json.loads(payload['messages'][0]['content'])
+        self.assertIn(list(identity(old)), context['played_song_keys'])
+
+    def test_restored_discovery_block_cannot_replay_older_discovery(self):
+        p, d = pool(), director.PersonalDirector()
+        old = track('Old', 'C')
+        p.record_start(old)
+        p.record_start(p.tracks[0])
+        d.queued = director.MusicBlock('discovery', 'Old', 'Old', [old])
+        self.assertNotEqual(d.choose(p, lambda _: True), old)
+
+    @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
+    def test_empty_discovery_falls_back_without_retry_and_deduplicates_recordings(self):
+        p = pool()
+        p.tracks = [dict(track(str(i), 'A'), external_ids={'isrc': f'ISRC{i // 2}'}) for i in range(10)]
+        p.sources = {'short_term': {identity(t) for t in p.tracks}}
+        with patch.object(director, '_request_model', return_value=response('discovery', 'C', 'New')) as model, \
+             patch.object(director, 'resolve_artists_to_ids', return_value=[('C', 'id')]), \
+             patch.object(director, 'resolve_song_wishes', return_value=([], [])):
+            block = director.plan_personal_block(p, [], [], Mock(), lambda ts: ts, threading.Event())
+            self.assertEqual(len(block.tracks), 4)
+            self.assertEqual(len({t['external_ids']['isrc'] for t in block.tracks}), 4)
+            self.assertFalse(block.grounded)
+            model.assert_called_once()
+            # With all local identities excluded, preserve backoff/error handling.
+            with self.assertRaises(director.RequestValidationError):
+                director.plan_personal_block(p, [], [identity(t) for t in p.tracks],
+                                            Mock(), lambda ts: ts, threading.Event())
+
     def test_more_gets_local_block_slot_despite_rotation_counts(self):
         p, d = pool(), director.PersonalDirector()
         d.preferences = {'a': dict(preference='more')}

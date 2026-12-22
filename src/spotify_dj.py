@@ -721,10 +721,12 @@ def start_selected(name, mode, chosen, no_judge, device_id=None, replay=False):
         announcement = personal_director.confirm(chosen)
         if announcement:
             diagnostics.emit('block_started', kind=personal_director.active.kind,
+                             block_id=personal_director.active.block_id,
                              title=announcement[0], direction=personal_director.active.direction)
             log_section('Standard: ' + announcement[0])
             print(announcement[1])
     diagnostics.emit('song_started', mode=mode, artist=name, title=tracked['name'],
+                     block_id=personal_director.active.block_id if mode == 'global' and personal_director.active else None,
                      uri=tracked.get('uri'), requested_uri=chosen.get('uri'))
     listening_history.record(tracked, name, mode)
     if replay and mode == 'global':
@@ -1112,6 +1114,9 @@ def service_personal_director():
                 personal_director.queued = block
                 save_standard_session()
                 diagnostics.emit('block_prepared', kind=block.kind, title=block.title,
+                                 block_id=block.block_id,
+                                 grounded=block.grounded,
+                                 candidates=[dict(artist=t['artists'][0]['name'], title=t['name'], uri=t['uri']) for t in block.tracks],
                                  direction=block.direction, tracks=len(block.tracks))
                 jobs.attempts = 0
                 personal_director.validation_feedback = None

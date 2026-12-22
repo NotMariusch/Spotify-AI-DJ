@@ -2,6 +2,7 @@
 import json
 import os
 import time
+import uuid
 from collections import deque
 from dataclasses import dataclass, field
 
@@ -39,6 +40,7 @@ class MusicBlock:
     heard: set = field(default_factory=set)
     grounded: bool = False
     direction: str = ''
+    block_id: str = field(default_factory=lambda: uuid.uuid4().hex)
 
 
 def recording_keys(track):
@@ -123,10 +125,16 @@ class PersonalDirector:
             for key, item in self.preferences.items()})
 
     def choose(self, pool, allowed):
+        # A queued block was planned against an older snapshot. Recheck at use,
+        # including songs played while the background request was running.
+        recent = set(self.recent)
         for block in (self.active, self.queued):
             if block is None or block.played >= self.BLOCK_SIZE:
                 continue
-            available = [t for t in block.tracks if allowed(t) and not recording_keys(t) & block.heard]
+            available = [t for t in block.tracks if allowed(t)
+                         and identity(t) not in recent and identity(t) != pool.last_track
+                         and (block.kind != 'discovery' or not pool.plays[identity(t)])
+                         and not recording_keys(t) & block.heard]
             chosen = self.select(pool, allowed, available)
             if chosen:
                 if block.grounded and block is not self.active:
@@ -137,7 +145,7 @@ class PersonalDirector:
                 self.proposal = (chosen['uri'], block)
                 return chosen
             if block is self.queued:
-                self.queued = None  # A newly banned queue must not block future planning.
+                self.queued = None  # Banned/stale queues must not block future planning.
         # Immediate local start/fallback; the label reflects actual source membership.
         previous = self.active.kind if self.active else None
         kind = 'recent' if previous == 'favorites' and pool.sources.get('recent') else 'favorites'
@@ -147,10 +155,24 @@ class PersonalDirector:
         title = 'Zuletzt bei dir' if kind == 'recent' else 'Deine Favoriten'
         intro = ('Wir hören jetzt Musik aus deinem jüngsten Spotify-Verlauf.' if kind == 'recent'
                  else 'Wir hören jetzt einige deiner Spotify-Top-Songs.')
-        chosen = self.select(pool, allowed, tracks, feedback_slot=True)
+        fresh = lambda t: allowed(t) and identity(t) not in recent and identity(t) != pool.last_track
+        chosen = self.select(pool, fresh, tracks, feedback_slot=True)
         if chosen is None:
             tracks = list(pool.tracks)
-            chosen = self.select(pool, allowed, tracks, feedback_slot=True)
+            chosen = self.select(pool, fresh, tracks, feedback_slot=True)
+            if chosen is None:
+                # Small pools must keep playing. Relax only as far as necessary,
+                # using the least recently heard identity, never the last song
+                # when another allowed song exists anywhere in the pool.
+                alternatives = [t for t in tracks if allowed(t) and identity(t) != pool.last_track]
+                if alternatives:
+                    last_positions = {key: i for i, key in enumerate(self.recent)}
+                    oldest = min(last_positions.get(identity(t), -1) for t in alternatives)
+                    alternatives = [t for t in alternatives
+                                    if last_positions.get(identity(t), -1) == oldest]
+                    chosen = self.select(pool, allowed, alternatives)
+                else:
+                    chosen = self.select(pool, allowed, tracks)
             kind, title, intro = 'mix', 'Dein persönlicher Mix', 'Weiter mit einer Mischung aus deinen Spotify-Hördaten.'
         if chosen:
             self.proposal = (chosen['uri'], MusicBlock(kind, title, intro, tracks))
@@ -180,13 +202,17 @@ class PersonalDirector:
         return announcement
 
 
-def history_snapshot(pool):
+def history_snapshot(pool, recent=()):
     """Bounded textual evidence, no Spotify identifiers or play timestamps."""
     lookup = {identity(t): t for t in pool.tracks}
     result = []
     for source in ('short_term', 'recent', 'medium_term', 'long_term'):
-        # Keep Spotify/source order through the main track list.
-        for key in [k for k in lookup if k in pool.sources.get(source, set())][:12]:
+        # Stable sorting preserves source order for equally eligible songs.
+        keys = [k for k in lookup if k in pool.sources.get(source, set())]
+        # Keep anchors when a source is exhausted, but do not let its first 12
+        # recently played entries hide eligible songs further down the source.
+        keys.sort(key=lambda k: (k in recent, pool.plays[k]))
+        for key in keys[:12]:
             existing = next((item for item in result if item['artist'] == lookup[key]['artists'][0]['name']
                              and item['title'] == lookup[key]['name']), None)
             if not existing:
@@ -200,7 +226,8 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
     """One model call, then local lookup or bounded Spotify discovery searches."""
     if cancelled.is_set():
         raise Cancelled()
-    evidence = history_snapshot(pool)
+    evidence = history_snapshot(pool, recent)
+    historical = {identity(t) for t in pool.tracks} | {k for k, count in pool.plays.items() if count > 0}
     if not evidence:
         raise RequestValidationError('Keine geeigneten Hördaten für die Blockplanung.')
     kinds = ['discovery']
@@ -223,6 +250,8 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
             'After a failed discovery attempt, prefer an eligible favorites/recent block when allowed, '
             'rather than repeating unresolved recommendations. For discovery never select an artist/title '
             'identity in discovery_exclusions (the complete current pool, not just the evidence sample). '
+            'Also exclude played_song_keys: previously DJ-played artist/title pairs, '
+            'normalized like recently_selected. These remain excluded beyond the recent window. '
             'Choose a direction/vibe/genre based on supplied listening evidence and '
             'vary the direction from previous_blocks. User should not have to write a music request. '
             'Only choose from allowed_kinds: favorites = songs from top lists, recent = songs from recent '
@@ -256,6 +285,7 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
                 for kind in kinds if kind != 'discovery'},
             previous_blocks=block_history, recently_selected=recent,
             discovery_exclusions=[dict(artist=t['artists'][0]['name'], title=t['name']) for t in pool.tracks],
+            played_song_keys=sorted(k for k, count in pool.plays.items() if count > 0),
             session_feedback=list(preferences),
             previous_validation_error=validation_feedback), ensure_ascii=False))])
     data = _request_model(json.dumps(payload).encode('utf-8'), os.environ['ANTHROPIC_API_KEY'],
@@ -273,8 +303,30 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
         artists = resolve_artists_to_ids(client, names, known, song_hints=wishes)
         plan = MusicRequest('discovery', tuple(names), tuple(wishes), None, None, '', '', 'hits')
         found, _ = resolve_song_wishes(client, plan, artists, {}, qualify)
-        historical = {identity(t) for t in pool.tracks}
         tracks = [t for _, t in found if identity(t) not in historical and identity(t) not in recent]
+        if cancelled.is_set():
+            raise Cancelled()
+        if not tracks:
+            # The paid discovery proposal yielded nothing. Use verified local
+            # evidence instead of paying for an immediate retry of the same job.
+            fallback_kind = 'recent' if block_history and block_history[-1]['kind'] == 'favorites' else 'favorites'
+            for source_kind in (fallback_kind, 'favorites' if fallback_kind == 'recent' else 'recent'):
+                keys = (pool.sources.get('recent', set()) if source_kind == 'recent' else
+                        set().union(*(pool.sources.get(s, set()) for s in ('short_term', 'medium_term', 'long_term'))))
+                available = [t for t in pool.tracks if identity(t) in keys
+                             and identity(t) not in recent and identity(t) != pool.last_track]
+                selected = []
+                while available and len(selected) < PersonalDirector.BLOCK_SIZE:
+                    chosen = pool.choose(lambda _: True, available)
+                    selected.append(chosen)
+                    available = [t for t in available if not recording_keys(t) & recording_keys(chosen)]
+                if selected:
+                    title, intro = block_description(source_kind, selected)
+                    block = MusicBlock(source_kind, title, intro, selected)
+                    diagnostics.emit('block_fallback_prepared', block_id=block.block_id,
+                                     reason='No usable discovery after Spotify validation',
+                                     kind=source_kind, tracks=len(selected))
+                    return block
     if not tracks:
         raise RequestValidationError('Kein passender Titel nach Spotify-Prüfung und Ausschluss bereits bekannter/gespielter Songs. '
                                      'Andere konkrete Songs wählen oder erlaubte favorites/recent verwenden.')

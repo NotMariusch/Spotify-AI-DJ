@@ -23,7 +23,7 @@ def block_data(block):
     tracks = []
     for track in block.tracks[:200]:
         tracks.append({k: track[k] for k in ('id', 'uri', 'name', 'duration_ms', 'artists', 'album', 'external_ids') if k in track})
-    return dict(kind=block.kind, title=block.title, intro=block.intro, direction=block.direction,
+    return dict(block_id=block.block_id, kind=block.kind, title=block.title, intro=block.intro, direction=block.direction,
                 tracks=tracks, played=block.played, heard=list(block.heard), grounded=block.grounded)
 
 
@@ -57,8 +57,11 @@ def restore_block(data):
             heard.add((kind, value))
         else:
             raise ValueError('Invalid recording')
-    return MusicBlock(data['kind'], data['title'], data['intro'], tracks,
-                      data['played'], heard, data['grounded'], data['direction'])
+    block = MusicBlock(data['kind'], data['title'], data['intro'], tracks,
+                       data['played'], heard, data['grounded'], data['direction'])
+    if isinstance(data.get('block_id'), str) and len(data['block_id']) == 32:
+        block.block_id = data['block_id']
+    return block
 
 
 class SessionStore:
