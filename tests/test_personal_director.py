@@ -28,6 +28,10 @@ def response(kind='recent', artist='B', title='Recent'):
 
 
 class PersonalDirectorTests(unittest.TestCase):
+    def setUp(self):
+        # Planning expectations must not depend on the machine's saved Mix setting.
+        self.enterContext(patch.object(director, 'get_level', return_value=1))
+
     def test_prepared_block_rechecks_tracks_played_since_planning(self):
         p, d = pool(), director.PersonalDirector()
         one, two = p.tracks
@@ -96,7 +100,7 @@ class PersonalDirectorTests(unittest.TestCase):
     @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
     def test_empty_discovery_falls_back_without_retry_and_deduplicates_recordings(self):
         p = pool()
-        p.tracks = [dict(track(str(i), 'A'), external_ids={'isrc': f'ISRC{i // 2}'}) for i in range(10)]
+        p.tracks = [dict(track(str(i), 'A'), external_ids={'isrc': f'USABC{i // 2:07d}'}) for i in range(10)]
         p.sources = {'short_term': {identity(t) for t in p.tracks}}
         with patch.object(director, '_request_model', return_value=response('discovery', 'C', 'New')) as model, \
              patch.object(director, 'resolve_artists_to_ids', return_value=[('C', 'id')]), \
