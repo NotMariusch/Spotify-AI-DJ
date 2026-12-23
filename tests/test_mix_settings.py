@@ -37,6 +37,16 @@ class MixSettingsTests(unittest.TestCase):
         self.assertEqual(settings.block_kinds(['favorites', 'discovery'], [{'kind': 'favorites'}], 0), ['favorites'])
         self.assertEqual(settings.block_kinds(['discovery'], [{'kind': 'discovery'}], 0), ['discovery'])
 
+    def test_failed_discovery_marker_spaces_attempts_without_relabeling_music(self):
+        for level, period in enumerate((5, 3, 2)):
+            history = [{'kind': 'favorites', 'discovery_attempted': True}]
+            for i in range(1, period + 1):
+                kinds = settings.block_kinds(['favorites', 'recent', 'discovery'], history[-4:], level)
+                self.assertEqual(kinds == ['discovery'], i == period)
+                if i < period:
+                    self.assertNotIn('discovery', kinds)
+                history.append({'kind': kinds[0]})
+
     def test_endpoint_persists_without_playback_commands_or_ai(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(settings, 'PATH', Path(folder) / 'mix.json'), \
              patch.object(server, 'send_command') as send:

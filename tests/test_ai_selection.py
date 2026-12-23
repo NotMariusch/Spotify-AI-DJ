@@ -29,6 +29,24 @@ class ArtistResolutionTests(unittest.TestCase):
         self.assertEqual(resolve_artists_to_ids(self.sp, ['Kelly Clarkson'], {}), [('Kelly Clarkson', 'kelly')])
         self.sp.search.assert_called_once_with(q='artist:"Kelly Clarkson"', type='artist', limit=10, market='DE')
 
+    def test_optional_lookup_diagnostic_records_error_type_without_sensitive_message(self):
+        from urllib.error import URLError
+        self.sp.search.side_effect = URLError('private transport detail')
+        errors = []
+        self.assertEqual(resolve_artists_to_ids(self.sp, ['Artist'], {}, lookup_errors=errors), [])
+        self.assertEqual(errors, [dict(artist='Artist', title='', reason='spotify_artist_lookup_error',
+                                      stage='artist_resolution', error='URLError')])
+        self.sp.search.assert_called_once()
+
+    def test_cancelled_artist_lookup_is_not_mislabeled_as_missing_artist(self):
+        from background_pool import Cancelled
+        self.sp.search.side_effect = Cancelled()
+        errors = []
+        with self.assertRaises(Cancelled):
+            resolve_artists_to_ids(self.sp, ['Artist', 'Other'], {}, lookup_errors=errors)
+        self.assertEqual(errors, [])
+        self.sp.search.assert_called_once()
+
     def test_unfiltered_fallback_is_bounded_and_still_validates_name(self):
         self.sp.search.side_effect = [results(('Justin Timberlake', 'justin')), results(('Timbaland', 'tim'))]
         self.assertEqual(resolve_artists_to_ids(self.sp, ['Timbaland'], {}), [('Timbaland', 'tim')])

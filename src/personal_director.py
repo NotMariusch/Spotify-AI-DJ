@@ -41,6 +41,8 @@ class MusicBlock:
     grounded: bool = False
     direction: str = ''
     block_id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    discovery_attempted: bool = False
+    planning_id: str | None = None
 
 
 def recording_keys(track):
@@ -188,7 +190,8 @@ class PersonalDirector:
             self.active = block
             if block is self.queued:
                 self.queued = None
-            self.history.append(dict(kind=block.kind, title=block.title, direction=block.direction))
+            self.history.append(dict(kind=block.kind, title=block.title, direction=block.direction,
+                                     discovery_attempted=block.discovery_attempted))
             announcement = (block.title, block.intro)
             if not block.grounded:
                 diagnostics.emit('local_block_started', kind=block.kind,
@@ -226,6 +229,7 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
     """One model call, then local lookup or bounded Spotify discovery searches."""
     if cancelled.is_set():
         raise Cancelled()
+    planning_id = uuid.uuid4().hex
     evidence = history_snapshot(pool, recent)
     historical = {identity(t) for t in pool.tracks} | {k for k, count in pool.plays.items() if count > 0}
     if not evidence:
@@ -241,6 +245,7 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
     if validation_feedback and kinds == ['discovery']:
         kinds = available_kinds
     diagnostics.emit('block_planning', discovery_level=level, allowed_kinds=kinds,
+                     planning_id=planning_id,
                      recovery=bool(validation_feedback), session_feedback=list(preferences))
     payload = dict(model='claude-sonnet-4-6', max_tokens=2200,
         output_config={'format': {'type': 'json_schema', 'schema': BLOCK_SCHEMA}},
@@ -290,22 +295,76 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
             previous_validation_error=validation_feedback), ensure_ascii=False))])
     data = _request_model(json.dumps(payload).encode('utf-8'), os.environ['ANTHROPIC_API_KEY'],
                           timeout_seconds=60, stage='Persönlicher DJ: nächster Musikblock', cancel_event=cancelled)
-    kind, title, intro, wishes = validate_block(data, evidence, kinds, recent)
+    rejections = []
+    def report_rejections():
+        for item in rejections:
+            diagnostics.emit('block_candidate_rejected', planning_id=planning_id, **item)
+        rejections.clear()
+    try:
+        kind, title, intro, wishes = validate_block(data, evidence, kinds, recent, rejections=rejections)
+    except RequestValidationError as error:
+        report_rejections()
+        diagnostics.emit('block_validation_failed', planning_id=planning_id, detail=str(error))
+        raise
+    report_rejections()
     if cancelled.is_set():
         raise Cancelled()
     if kind != 'discovery':
         keys = {(artist_key(s.artist), song_key(s.title)) for s in wishes}
         tracks = [t for t in pool.tracks if identity(t) in keys]
     else:
-        client = CancellableSpotify(connect(), cancelled)
-        names = list(dict.fromkeys(s.artist for s in wishes))
+        def exclusion(track_key):
+            if track_key in recent:
+                return 'recently_played'
+            if pool.plays[track_key] > 0:
+                return 'previously_played'
+            if track_key in historical:
+                return 'known_pool'
+            return None
+        eligible_wishes = []
+        for wish in wishes:
+            reason = exclusion((artist_key(wish.artist), song_key(wish.title)))
+            if reason:
+                rejections.append(dict(artist=wish.artist, title=wish.title, reason=reason, stage='before_spotify'))
+            else:
+                eligible_wishes.append(wish)
+        report_rejections()
+        names = list(dict.fromkeys(s.artist for s in eligible_wishes))
         known = {a['name']: a['id'] for t in pool.tracks for a in t.get('artists', []) if a.get('id')}
-        artists = resolve_artists_to_ids(client, names, known, song_hints=wishes)
-        plan = MusicRequest('discovery', tuple(names), tuple(wishes), None, None, '', '', 'hits')
-        found, _ = resolve_song_wishes(client, plan, artists, {}, qualify)
-        tracks = [t for _, t in found if identity(t) not in historical and identity(t) not in recent]
+        try:
+            client = CancellableSpotify(connect(), cancelled) if names else None
+            artists = resolve_artists_to_ids(client, names, known, song_hints=eligible_wishes,
+                                             lookup_errors=rejections) if names else []
+            plan = MusicRequest('discovery', tuple(names), tuple(eligible_wishes), None, None, '', '', 'hits')
+            found, missing = resolve_song_wishes(client, plan, artists, {}, qualify, rejections=rejections) if names else ([], [])
+        except Cancelled:
+            report_rejections()
+            diagnostics.emit('discovery_resolution_cancelled', planning_id=planning_id)
+            raise
+        except Exception as error:
+            report_rejections()
+            diagnostics.emit('discovery_resolution_failed', planning_id=planning_id, error=type(error).__name__)
+            raise
+        report_rejections()
+        tracks, retained_keys = [], set()
+        for name, track in found:
+            reason = exclusion(identity(track))
+            if not reason and recording_keys(track) & retained_keys:
+                reason = 'duplicate_recording'
+            if reason:
+                diagnostics.emit('block_candidate_rejected', planning_id=planning_id, stage='after_spotify',
+                                 artist=name, title=track['name'], reason=reason, uri=track.get('uri'))
+            else:
+                tracks.append(track)
+                retained_keys.update(recording_keys(track))
+                diagnostics.emit('discovery_candidate_accepted', planning_id=planning_id,
+                                 artist=name, title=track['name'], uri=track.get('uri'))
         if cancelled.is_set():
             raise Cancelled()
+        diagnostics.emit('discovery_finished', planning_id=planning_id,
+                         outcome='accepted' if tracks else 'no_usable_tracks',
+                         proposed=len(data['songs']), validated=len(wishes),
+                         resolved=len(found), accepted=len(tracks), unresolved=len(missing))
         if not tracks:
             # The paid discovery proposal yielded nothing. Use verified local
             # evidence instead of paying for an immediate retry of the same job.
@@ -322,8 +381,10 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
                     available = [t for t in available if not recording_keys(t) & recording_keys(chosen)]
                 if selected:
                     title, intro = block_description(source_kind, selected)
-                    block = MusicBlock(source_kind, title, intro, selected)
+                    block = MusicBlock(source_kind, title, intro, selected,
+                                       discovery_attempted=True, planning_id=planning_id)
                     diagnostics.emit('block_fallback_prepared', block_id=block.block_id,
+                                     planning_id=planning_id, discovery_attempted=True,
                                      reason='No usable discovery after Spotify validation',
                                      kind=source_kind, tracks=len(selected))
                     return block
@@ -334,7 +395,8 @@ def plan_personal_block(pool, block_history, recent, connect, qualify, cancelled
     direction = compact_text(data.get('direction', ''), 80)
     if direction:
         intro += ' KI-Richtung: ' + direction + '.'
-    return MusicBlock(kind, title, intro, tracks, grounded=True, direction=direction)
+    return MusicBlock(kind, title, intro, tracks, grounded=True, direction=direction,
+                      discovery_attempted=kind == 'discovery', planning_id=planning_id)
 
 
 def compact_text(text, limit):
@@ -342,8 +404,13 @@ def compact_text(text, limit):
     return text if len(text) <= limit else text[:limit - 1].rstrip() + '…'
 
 
-def validate_block(data, evidence, kinds, recent):
+def validate_block(data, evidence, kinds, recent, rejections=None):
+    candidate = None
     def fail(reason):
+        if rejections is not None and isinstance(candidate, dict):
+            rejections.append(dict(artist=str(candidate.get('artist', ''))[:120],
+                                   title=str(candidate.get('title', ''))[:200],
+                                   reason='invalid_model_data', stage='validation', detail=reason[:512]))
         raise RequestValidationError('Block ungültig: ' + reason)
     if not isinstance(data, dict):
         fail('Antwort muss ein JSON-Objekt sein.')
@@ -364,7 +431,11 @@ def validate_block(data, evidence, kinds, recent):
     evidence_keys = {(artist_key(t['artist']), song_key(t['title'])): t for t in evidence}
     selected, artists, anchors = {}, set(), set()
     excluded = dict(known=0, recent=0, artists=0, source=0)
+    def reject(song, reason):
+        if rejections is not None:
+            rejections.append(dict(artist=song['artist'], title=song['title'], reason=reason, stage='validation'))
     for index, song in enumerate(data['songs']):
+        candidate = song
         prefix = f'Song {index + 1}: '
         if not isinstance(song, dict) or set(song) != {'artist', 'title', 'based_on', 'reason'}:
             fail(prefix + 'Felder müssen artist, title, based_on und reason sein.')
@@ -380,20 +451,28 @@ def validate_block(data, evidence, kinds, recent):
         if data['kind'] == 'discovery':
             if known:
                 excluded['known'] += 1
+                reject(song, 'known_pool')
                 continue
             if song['based_on'] not in anchors and len(anchors) >= 2:
+                reject(song, 'anchor_limit')
                 continue
         elif not known:
             fail(prefix + 'Titel fehlt im bereitgestellten Hörverlauf; exakte Künstler-/Titelnamen verwenden.')
         elif not (('recent' in known['sources']) if data['kind'] == 'recent'
                   else any(s != 'recent' for s in known['sources'])):
             excluded['source'] += 1
+            reject(song, 'wrong_source')
             continue
         if key in recent:
             excluded['recent'] += 1
+            reject(song, 'recently_played')
             continue
         if key[0] not in artists and len(artists) >= 4:
             excluded['artists'] += 1
+            reject(song, 'artist_limit')
+            continue
+        if key in selected:
+            reject(song, 'duplicate_proposal')
             continue
         artists.add(key[0])
         anchors.add(song['based_on'])

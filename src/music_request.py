@@ -458,20 +458,26 @@ def constrain_tracks(tracks, request, evidence=()):
     return accepted
 
 
-def resolve_song_wishes(sp, request, resolved_artists, catalogs, qualify, memo=None):
+def resolve_song_wishes(sp, request, resolved_artists, catalogs, qualify, memo=None, rejections=None):
     """Resolve text only against Spotify IDs and metadata; <=2 searches/wish."""
     lookup = {artist_key(name): (name, artist_id) for name, artist_id in resolved_artists}
     memo = {} if memo is None else memo
     resolved, missing = [], []
+    def reject(wish, reason, **fields):
+        if rejections is not None:
+            rejections.append(dict(artist=wish.artist, title=wish.title, reason=reason,
+                                   stage='spotify_resolution', **fields))
     for wish in request.songs:
         artist = lookup.get(artist_key(wish.artist))
         if not artist:
+            reject(wish, 'spotify_artist_unresolved')
             missing.append(f'{wish.artist} — {wish.title}')
             continue
         name, artist_id = artist
         cache_key = (artist_id, song_key(wish.title))
         if cache_key in memo:
             if memo[cache_key] is None:
+                reject(wish, 'cached_spotify_miss')
                 missing.append(f'{wish.artist} — {wish.title}')
             else:
                 resolved.append((name, memo[cache_key]))
@@ -507,6 +513,13 @@ def resolve_song_wishes(sp, request, resolved_artists, catalogs, qualify, memo=N
                     break
         if not candidates:
             memo[cache_key] = None
+            if rejections is not None:
+                reason = ('spotify_track_not_found' if not evidence else
+                          'release_constraints' if not constrain_tracks(evidence, request, evidence) else
+                          'spotify_candidates_filtered')
+                reject(wish, reason, matching_track_count=len(evidence),
+                       matching_tracks=[dict(uri=str(t.get('uri', ''))[:128], title=str(t.get('name', ''))[:200],
+                       duration_ms=t.get('duration_ms'), is_playable=t.get('is_playable')) for t in evidence[:3]])
             missing.append(f'{wish.artist} — {wish.title}')
             continue
         # Original-era album copies before verified later ISRC reissues.

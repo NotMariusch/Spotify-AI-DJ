@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from standard_session import SessionStore
 from personal_director import PersonalDirector, MusicBlock
+from mix_settings import block_kinds
 from personal_mix import PersonalMix, identity
 from test_personal_mix import track
 import spotify_dj as dj
@@ -58,11 +59,54 @@ class SessionTests(unittest.TestCase):
         self.store.restore(restored, pool)
         self.assertEqual(restored.choose(pool, lambda t: t != self.two), self.three)
 
+    def test_discovery_retry_spacing_survives_queued_block_and_history_restore(self):
+        self.director.active.played = self.director.BLOCK_SIZE
+        self.director.queued = MusicBlock('favorites', 'Fallback', 'Local', [self.three],
+                                          discovery_attempted=True, planning_id='a' * 32)
+        self.store.save(self.director, self.pool)
+        restored, pool = PersonalDirector(), PersonalMix()
+        self.assertTrue(self.store.restore(restored, pool))
+        self.assertTrue(restored.queued.discovery_attempted)
+        self.assertEqual(restored.queued.planning_id, 'a' * 32)
+        chosen = restored.choose(pool, lambda _: True)
+        # A proposed/failed start must not consume the discovery cadence.
+        self.assertFalse(restored.history[-1].get('discovery_attempted', False))
+        self.assertIsNone(restored.confirm(self.one))
+        restored.confirm(chosen)
+        self.assertTrue(restored.history[-1]['discovery_attempted'])
+        self.store.save(restored, pool)
+        again = PersonalDirector()
+        self.assertTrue(self.store.restore(again, PersonalMix()))
+        for i in range(1, 6):
+            kinds = block_kinds(['favorites', 'recent', 'discovery'], list(again.history), 0)
+            self.assertEqual(kinds == ['discovery'], i == 5)
+            again.history.append(dict(kind=kinds[0], title='Test', direction=''))
+
+    def test_invalid_discovery_marker_does_not_replace_valid_state(self):
+        self.store.save(self.director, self.pool)
+        original = json.loads(self.path.read_text())
+        for target in ('history', 'queued'):
+            data = copy.deepcopy(original)
+            if target == 'history':
+                data['history'][0]['discovery_attempted'] = 'true'
+            else:
+                data['queued']['discovery_attempted'] = 1
+            self.path.write_text(json.dumps(data))
+            restored, pool = PersonalDirector(), PersonalMix()
+            self.assertFalse(self.store.restore(restored, pool))
+            self.assertIsNone(restored.active)
+            self.assertEqual(pool.plays, {})
+
     def test_legacy_checkpoint_keeps_played_discovery_exclusions(self):
         self.store.save(self.director, self.pool)
         data = json.loads(self.path.read_text())
         data['active'].pop('block_id')
         data['queued'].pop('block_id')
+        for b in (data['active'], data['queued']):
+            b.pop('discovery_attempted')
+            b.pop('planning_id')
+        for h in data['history']:
+            h.pop('discovery_attempted', None)
         self.path.write_text(json.dumps(data))
         restored, pool = PersonalDirector(), PersonalMix()
         self.assertTrue(self.store.restore(restored, pool))

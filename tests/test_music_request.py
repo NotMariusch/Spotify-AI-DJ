@@ -336,6 +336,27 @@ class SongResolutionTests(unittest.TestCase):
         self.assertEqual(missing, [])
         self.sp.search.assert_not_called()
 
+    def test_optional_rejections_distinguish_artist_search_constraints_and_filters(self):
+        for expected, artists, tracks in [
+                ('spotify_artist_unresolved', [], []),
+                ('spotify_track_not_found', [('Artist', 'artist')], []),
+                ('release_constraints', [('Artist', 'artist')], [song(year='2013')]),
+                ('spotify_candidates_filtered', [('Artist', 'artist')], [song(is_playable=False)])]:
+            with self.subTest(reason=expected):
+                self.sp.reset_mock()
+                self.sp.search.return_value = {'tracks': {'items': tracks}}
+                rejected = []
+                found, missing = resolve_song_wishes(self.sp, self.plan, artists, {}, self.qualify,
+                                                     rejections=rejected)
+                self.assertEqual(found, [])
+                self.assertEqual(len(missing), 1)
+                self.assertEqual((rejected[0]['reason'], rejected[0]['artist'], rejected[0]['title']),
+                                 (expected, 'Artist', 'Hit'))
+                self.assertEqual(rejected[0]['stage'], 'spotify_resolution')
+                self.assertEqual(self.sp.search.call_count, 0 if not artists else 2)
+                if expected == 'spotify_candidates_filtered':
+                    self.assertFalse(rejected[0]['matching_tracks'][0]['is_playable'])
+
     def test_rate_limited_lookup_retries_only_unfinished_wish(self):
         plan = request(kind='songs', songs=[dict(artist='Artist', title='Hit'),
                                           dict(artist='Artist', title='Second')])

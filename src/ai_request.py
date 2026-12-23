@@ -12,6 +12,7 @@ import urllib.error
 import math
 import re
 import diagnostics
+from background_pool import Cancelled
 from datetime import date
 from dataclasses import asdict, replace
 from music_request import MusicRequest, RequestValidationError, artist_key, song_key, parse_music_request, check_explicit_period, check_request_kind, preserve_refinement_selection, repeat_policy_from_text
@@ -376,7 +377,7 @@ def _resolve_profile_from_titles(sp, name, candidates, song_hints, catalog_evide
     return None
 
 
-def resolve_artists_to_ids(sp, artist_names: list[str], known_artists: dict, song_hints=(), catalog_evidence=None, explicit_songs=()) -> list[tuple[str, str]]:
+def resolve_artists_to_ids(sp, artist_names: list[str], known_artists: dict, song_hints=(), catalog_evidence=None, explicit_songs=(), lookup_errors=None) -> list[tuple[str, str]]:
     known = {artist_key(name): (name, artist_id) for name, artist_id in known_artists.items()}
     resolved, seen, resolved_keys = [], set(), set()
     for name in artist_names:
@@ -427,7 +428,12 @@ def resolve_artists_to_ids(sp, artist_names: list[str], known_artists: dict, son
             elif not found:
                 print(f"  AI artist: no unambiguous matching profile for '{name}' — skipping")
         except Exception as error:
+            if isinstance(error, Cancelled):
+                raise
             if getattr(error, "http_status", None) == 429 or hasattr(error, "retry_after"):
                 raise  # Respect the shared cooldown rather than trying every remaining artist.
+            if lookup_errors is not None:
+                lookup_errors.append(dict(artist=name[:120], title='', reason='spotify_artist_lookup_error',
+                                          stage='artist_resolution', error=type(error).__name__))
             print(f"  AI artist search failed for '{name}': {type(error).__name__}")
     return resolved

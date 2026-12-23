@@ -109,11 +109,84 @@ class PersonalDirectorTests(unittest.TestCase):
             self.assertEqual(len(block.tracks), 4)
             self.assertEqual(len({t['external_ids']['isrc'] for t in block.tracks}), 4)
             self.assertFalse(block.grounded)
+            self.assertTrue(block.discovery_attempted)
             model.assert_called_once()
             # With all local identities excluded, preserve backoff/error handling.
             with self.assertRaises(director.RequestValidationError):
                 director.plan_personal_block(p, [], [identity(t) for t in p.tracks],
                                             Mock(), lambda ts: ts, threading.Event())
+
+    @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
+    def test_repeated_discovery_misses_do_not_create_a_discovery_only_loop(self):
+        from mix_settings import block_kinds
+        for level, period in enumerate((5, 3, 2)):
+            p, d = pool(), director.PersonalDirector()
+            p.tracks = [track(f'Song {i}', f'Artist {i % 4}') for i in range(40)]
+            keys = {identity(t) for t in p.tracks}
+            p.sources = dict(short_term=keys, recent=keys)
+            d.history.extend(dict(kind='favorites', title='Old', direction='') for _ in range(4))
+            attempted_at = []
+            def answer(raw, *args, **kwargs):
+                context = json.loads(json.loads(raw)['messages'][0]['content'])
+                kinds = context['allowed_kinds']
+                if kinds == ['discovery']:
+                    return response('discovery', 'Unresolved artist', 'Unresolved song')
+                kind = next(k for k in kinds if k != 'discovery')
+                item = context['evidence'][context['eligible_source_indices'][kind][0]]
+                return response(kind, item['artist'], item['title'])
+            with patch.object(director, 'get_level', return_value=level), \
+                 patch.object(director, '_request_model', side_effect=answer) as model, \
+                 patch.object(director, 'resolve_artists_to_ids', return_value=[]):
+                for step in range(2 * period + 1):
+                    block = director.plan_personal_block(p, list(d.history), list(d.recent),
+                                                        Mock(), lambda ts: ts, threading.Event())
+                    if block.discovery_attempted:
+                        attempted_at.append(step)
+                        self.assertNotEqual(block.kind, 'discovery')
+                    d.queued = block
+                    if d.active:
+                        d.active.played = d.BLOCK_SIZE
+                    chosen = d.choose(p, lambda _: True)
+                    self.assertIsNotNone(chosen)
+                    d.confirm(chosen)
+                    p.record_start(chosen)
+                self.assertEqual(attempted_at, [0, period, period * 2])
+                self.assertEqual(model.call_count, 2 * period + 1)
+
+    @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
+    def test_discovery_diagnostics_correlate_rejections_outcome_and_fallback(self):
+        p = pool()
+        old = track('Played before', 'C')
+        p.record_start(old)
+        data = response('discovery', 'C', 'Played before')
+        data['songs'].append(dict(artist='Unknown', title='Missing song', based_on=0, reason='Test'))
+        with patch.object(director, '_request_model', return_value=data), \
+             patch.object(director, 'resolve_artists_to_ids', return_value=[]), \
+             patch.object(director.diagnostics, 'emit') as emit:
+            block = director.plan_personal_block(p, [], [], Mock(), lambda ts: ts, threading.Event())
+        rejected = [c.kwargs for c in emit.call_args_list if c.args[0] == 'block_candidate_rejected']
+        self.assertEqual({r['reason'] for r in rejected}, {'previously_played', 'spotify_artist_unresolved'})
+        self.assertEqual({r['title'] for r in rejected}, {'Played before', 'Missing song'})
+        self.assertTrue(all(r['planning_id'] == block.planning_id for r in rejected))
+        finished = next(c.kwargs for c in emit.call_args_list if c.args[0] == 'discovery_finished')
+        self.assertEqual((finished['proposed'], finished['accepted'], finished['outcome']), (2, 0, 'no_usable_tracks'))
+        self.assertEqual(finished['planning_id'], block.planning_id)
+        self.assertTrue(block.discovery_attempted)
+
+    def test_validation_rejections_explain_recent_duplicate_and_anchor_limit(self):
+        evidence = [dict(artist=f'A{i}', title=f'T{i}', sources=['recent']) for i in range(3)]
+        data = response('discovery', 'New', 'One')
+        data['songs'] += [dict(data['songs'][0]),
+                          dict(artist='New', title='Two', based_on=1, reason='Test'),
+                          dict(artist='New', title='Three', based_on=2, reason='Test')]
+        rejected = []
+        director.validate_block(data, evidence, ['discovery'], [], rejections=rejected)
+        self.assertEqual([r['reason'] for r in rejected], ['duplicate_proposal', 'anchor_limit'])
+        rejected = []
+        with self.assertRaises(director.RequestValidationError):
+            director.validate_block(response(), director.history_snapshot(pool()), ['recent'],
+                                    [identity(pool().tracks[1])], rejections=rejected)
+        self.assertEqual(rejected[0]['reason'], 'recently_played')
 
     def test_more_gets_local_block_slot_despite_rotation_counts(self):
         p, d = pool(), director.PersonalDirector()

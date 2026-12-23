@@ -722,6 +722,8 @@ def start_selected(name, mode, chosen, no_judge, device_id=None, replay=False):
         if announcement:
             diagnostics.emit('block_started', kind=personal_director.active.kind,
                              block_id=personal_director.active.block_id,
+                             planning_id=personal_director.active.planning_id,
+                             discovery_attempted=personal_director.active.discovery_attempted,
                              title=announcement[0], direction=personal_director.active.direction)
             log_section('Standard: ' + announcement[0])
             print(announcement[1])
@@ -1118,6 +1120,7 @@ def service_personal_director():
                 save_standard_session()
                 diagnostics.emit('block_prepared', kind=block.kind, title=block.title,
                                  block_id=block.block_id,
+                                 planning_id=block.planning_id, discovery_attempted=block.discovery_attempted,
                                  grounded=block.grounded,
                                  candidates=[dict(artist=t['artists'][0]['name'], title=t['name'], uri=t['uri']) for t in block.tracks],
                                  direction=block.direction, tracks=len(block.tracks))

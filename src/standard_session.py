@@ -24,7 +24,8 @@ def block_data(block):
     for track in block.tracks[:200]:
         tracks.append({k: track[k] for k in ('id', 'uri', 'name', 'duration_ms', 'artists', 'album', 'external_ids') if k in track})
     return dict(block_id=block.block_id, kind=block.kind, title=block.title, intro=block.intro, direction=block.direction,
-                tracks=tracks, played=block.played, heard=list(block.heard), grounded=block.grounded)
+                tracks=tracks, played=block.played, heard=list(block.heard), grounded=block.grounded,
+                discovery_attempted=block.discovery_attempted, planning_id=block.planning_id)
 
 
 def restore_block(data):
@@ -61,6 +62,13 @@ def restore_block(data):
                        data['played'], heard, data['grounded'], data['direction'])
     if isinstance(data.get('block_id'), str) and len(data['block_id']) == 32:
         block.block_id = data['block_id']
+    if type(data.get('discovery_attempted', False)) is not bool:
+        raise ValueError('Invalid discovery attempt')
+    block.discovery_attempted = data.get('discovery_attempted', False)
+    planning_id = data.get('planning_id')
+    if planning_id is not None and (not isinstance(planning_id, str) or len(planning_id) != 32):
+        raise ValueError('Invalid planning ID')
+    block.planning_id = planning_id
     return block
 
 
@@ -98,7 +106,8 @@ class SessionStore:
             history = data['history']
             if not isinstance(history, list) or len(history) > 4 or any(
                     not isinstance(h, dict) or h.get('kind') not in ('favorites', 'recent', 'discovery', 'mix')
-                    or not isinstance(h.get('title'), str) or not isinstance(h.get('direction'), str) for h in history):
+                    or not isinstance(h.get('title'), str) or not isinstance(h.get('direction'), str)
+                    or type(h.get('discovery_attempted', False)) is not bool for h in history):
                 raise ValueError('Invalid block history')
             recent = [pair(v) for v in data['recent']]
             if len(recent) > 24:

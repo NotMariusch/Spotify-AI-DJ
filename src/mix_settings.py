@@ -24,11 +24,12 @@ def set_level(value, path=None):
 
 
 def block_kinds(available, history, level=DEFAULT):
-    """Target discovery every 5/3/2 blocks; keep fallback when a source is empty."""
+    """Target a discovery attempt every 5/3/2 blocks, including local replacements."""
     period = (5, 3, 2)[level]
     kinds = list(available)
     window = history[-(period - 1):]
-    if len(window) == period - 1 and all(b['kind'] != 'discovery' for b in window):
+    attempted = any(b['kind'] == 'discovery' or b.get('discovery_attempted', False) for b in window)
+    if len(window) == period - 1 and not attempted:
         return ['discovery'] if 'discovery' in available else kinds
     if history:
         kinds = [kind for kind in kinds if kind != 'discovery'] or kinds

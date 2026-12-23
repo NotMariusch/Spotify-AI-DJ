@@ -829,6 +829,24 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    Möglichkeit ein lokaler Favoriten-/Recent-Block ohne weitere KI-Anfrage
    vorbereitet und als Ersatz protokolliert. Fehlen auch dort frische Titel,
    bleiben die begrenzten Wiederholungsversuche mit Wartezeit erhalten.
+   Nach der Folgeauswertung vom 23.12. berücksichtigt der Rhythmus auch einen
+   begonnenen lokalen Ersatz für einen erfolglosen Discovery-Versuch: Danach
+   folgen bei Familiar vier, bei Balanced zwei und bei Adventurous ein bekannter
+   Block vor der nächsten planmäßigen Entdeckung. Die Musik bleibt korrekt als
+   Favoriten/Recent bezeichnet. Der Versuchsmarker wird mit Queue und Blockverlauf
+   gespeichert; ein Neustart setzt den Abstand nicht zurück. Ein nur vorbereiteter
+   oder abgebrochener Start verbraucht keinen Platz im Blockrhythmus.
+   `block_candidate_rejected` protokolliert Künstler, Titel, Prüfphase und Grund:
+   bekannt, bereits/kürzlich gespielt, doppelte Aufnahme/Vorschlag, falsche Quelle,
+   Künstler-/Referenzlimit, ungültige Modellfelder, Künstler-/Songauflösung oder
+   Spotify-Auswahlfilter. Bei Filterablehnungen werden bis zu drei passende
+   Spotify-Treffer mit URI, Titel, Dauer und Verfügbarkeit erfasst. Netzwerkfehler
+   enthalten nur den Fehlertyp, keine Transportmeldungen oder Zugangsdaten.
+   `discovery_finished` trennt brauchbare Entdeckungen von erfolglosen Versuchen
+   und enthält Vorschlags-/Trefferzahlen. Eine `planning_id` verbindet Planung,
+   Ablehnungen, Ergebnis und vorbereiteten/gestarteten Block; Prompts und vollständige
+   Modellantworten werden weiterhin nicht protokolliert. Bereits bekannte Vorschläge
+   werden vor zusätzlichen Spotify-Suchen ausgeschlossen.
    Blockvorbereitung protokolliert konkrete Kandidaten; Block- und Songstarts
    erhalten eine über Neustarts gespeicherte Block-ID für die nächste Auswertung.
    Die Blockplanung fordert außerdem strukturierte JSON-Ausgaben über das
