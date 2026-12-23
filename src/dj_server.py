@@ -34,6 +34,9 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from mix_settings import get_level, set_level
 import listening_history
 import browser_voice
+from lyrics import LyricsService
+
+lyrics_service = LyricsService()
 
 BASE_DIR   = Path(__file__).resolve().parent.parent
 INPUT_FILE = BASE_DIR / "data" / "dj_input.txt"
@@ -89,6 +92,8 @@ def parse_dj_line(line: str):
                 uri=sample["uri"], progress_ms=min(sample["progress_ms"], sample["duration_ms"]),
                 duration_ms=sample["duration_ms"], is_playing=sample["is_playing"],
                 sample_id=time.monotonic_ns(), received_at=time.monotonic(),
+                **{k: sample.get(k, '')[:512] if isinstance(sample.get(k, ''), str) else ''
+                   for k in ('track_name', 'artist_name', 'album_name')},
             ) if valid else None
         except (ValueError, TypeError):
             state["playback_progress"] = None
@@ -261,6 +266,16 @@ def browser_voice_endpoint():
 @app.route('/history')
 def history_endpoint():
     return {'tracks': list(reversed(listening_history.read()))}, 200, {'Cache-Control': 'no-store'}
+
+
+@app.route('/lyrics')
+def lyrics_endpoint():
+    sample = state.get('playback_progress')
+    uri = request.args.get('uri')
+    if not sample or not uri or uri != sample.get('uri'):
+        return {'status': 'unavailable', 'lines': []}, 409, {'Cache-Control': 'no-store'}
+    result = lyrics_service.get(dict(sample))
+    return dict(result, uri=uri), 200, {'Cache-Control': 'no-store'}
 
 
 @app.route('/discovery_level', methods=['POST'])

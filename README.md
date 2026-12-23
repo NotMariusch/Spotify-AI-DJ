@@ -47,6 +47,22 @@ der Voice-Client verarbeitet F13 + V selbst. F13 + 7 bis 9 sind nicht belegt.
 Musikwünsche werden ohne zusätzlichen Modusknopf direkt eingegeben oder gesprochen.
 
 Das Dashboard zeigt Künstler, Titel, Modus, Status und eine Fortschrittsleiste.
+Die einklappbare **Lyrics**-Anzeige über dem DJ-Log zeigt die vorherige, aktuelle
+und nächste Textzeile; die aktuelle Zeile ist grün hervorgehoben. Sie funktioniert
+auch auf dem Handy und folgt Pause, Fortsetzen und Positionssprüngen anhand der
+vorhandenen Spotify-Wiedergabedaten. Ohne aktuelle Wiedergabedaten wird die Anzeige
+ausgeblendet, damit keine falsche Zeile weiterläuft. Die Genauigkeit hängt von den
+Zeitstempeln der Quelle und den Spotify-Positionsmeldungen ab.
+
+Die Lyrics stammen von [LRCLIB](https://lrclib.net/docs). Der NUC übermittelt dafür
+Titel, Hauptkünstler, Album und Dauer; keine Audiodaten oder Zugangsdaten. Die
+Anbindung erzeugt keine KI-Anfragen. Nicht jeder Song hat synchronisierte Lyrics;
+Instrumentals, fehlende Zeitstempel und vorübergehende Fehler werden ausdrücklich
+angezeigt. Texte ohne Zeitstempel werden nicht automatisch zeitlich geschätzt.
+Anfragen laufen im Dashboard-Server, unabhängig von der DJ-Steuerung, mit acht
+Sekunden Timeout, gemeinsamem begrenztem Speicher-Cache (128 Songs, bis zu sechs
+Stunden) und Fehler-Wartezeiten. Es werden keine Lyrics-Dateien dauerhaft gespeichert.
+
 Die Leiste dient nur zur Anzeige, nicht zum Spulen. Logs trennen unter anderem
 neue Songs, Moduswechsel und AI-Anfragen; interne Playback-Telemetrie wird nicht
 als Konsolentext ausgegeben.

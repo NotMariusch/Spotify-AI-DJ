@@ -187,6 +187,14 @@
   }
   .log::-webkit-scrollbar { width: 4px; }
   .log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .lyrics { flex-shrink: 0; border-bottom: 1px solid var(--border); background: rgba(29,185,84,.035); }
+  .lyrics summary { cursor: pointer; padding: 10px 16px; font-size: 11px; color: var(--muted); min-height: 40px; }
+  .lyrics summary a { color: var(--muted); margin-left: 12px; font-size: 10px; }
+  .lyrics-lines { padding: 0 18px 10px; max-height: 180px; overflow-y: auto; }
+  .lyric-line { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.4; padding: 4px 12px; color: var(--muted); font-size: 12px; }
+  .lyric-line.current { color: #85efaa; font-family: 'Syne', sans-serif; font-size: clamp(18px, 2.2vw, 25px);
+    font-weight: 700; border-left: 3px solid var(--accent); background: rgba(29,185,84,.08); border-radius: 4px; }
+  #lyrics-status { padding: 0 18px 10px; color: var(--muted); font-size: 11px; }
   .log-line {
     padding: 1px 0;
     opacity: 0;
@@ -728,6 +736,15 @@
         <span class="toggle-label">Show details</span>
       </label>
     </div>
+    <details class="lyrics" id="lyrics-panel" open>
+      <summary>Lyrics <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer">via LRCLIB ↗</a></summary>
+      <div class="lyrics-lines" id="lyrics-lines" hidden>
+        <p class="lyric-line" id="lyric-previous" aria-label="Previous lyric line"></p>
+        <p class="lyric-line current" id="lyric-current" aria-label="Current lyric line"></p>
+        <p class="lyric-line" id="lyric-next" aria-label="Next lyric line"></p>
+      </div>
+      <p id="lyrics-status" role="status">Start a song to see synced lyrics.</p>
+    </details>
     <div class="log" id="dj-log"></div>
     <aside class="hotkey-help" aria-label="Hotkeys">
       <div class="hotkey-title">Hotkeys · F13 = right Ctrl</div>
@@ -995,6 +1012,7 @@
     if (!sample) return null;
     if (previous && previous.id === sample.sample_id) return previous;
     return {
+      uri: sample.uri,
       id: sample.sample_id, position: sample.progress_ms, duration: sample.duration_ms,
       playing: sample.is_playing, age: Math.max(0, sample.age_ms || 0), receivedAt: now,
     };
@@ -1016,6 +1034,73 @@
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   }
   // End progress model.
+
+  // Lyrics model: timestamps follow the same clock as the progress bar.
+  function lyricWindow(lines, position) {
+    let low = 0, high = lines.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (lines[mid].time_ms <= position) low = mid + 1; else high = mid;
+    }
+    const index = low - 1;
+    let previous = index - 1, next = index + 1;
+    while (previous >= 0 && !lines[previous].text) previous--;
+    while (next < lines.length && !lines[next].text) next++;
+    return { previous: lines[previous]?.text || '', current: lines[index]?.text || '♪',
+             next: lines[next]?.text || '' };
+  }
+  // End lyrics model.
+
+  let lyricsKey = null, lyricsUri = null, lyricsLines = [], lyricsState = 'idle';
+  let lyricsRequest = 0, lyricsLoading = false, lyricsRetryAt = 0;
+  function resetLyrics() {
+    lyricsKey = lyricsUri = null; lyricsLines = []; lyricsState = 'idle';
+    lyricsLoading = false; lyricsRetryAt = 0; lyricsRequest++;
+  }
+  async function updateLyricsTrack(sample) {
+    if (!sample?.uri || !sample.track_name || !sample.artist_name) { resetLyrics(); return; }
+    const key = JSON.stringify([sample.uri, sample.track_name, sample.artist_name, sample.album_name, sample.duration_ms]);
+    if (key !== lyricsKey) {
+      resetLyrics(); lyricsKey = key; lyricsUri = sample.uri; lyricsState = 'loading';
+    } else if (lyricsLoading || !lyricsRetryAt || performance.now() < lyricsRetryAt) return;
+    lyricsLoading = true;
+    const requestId = ++lyricsRequest;
+    try {
+      const response = await fetch('/lyrics?uri=' + encodeURIComponent(sample.uri), { signal: AbortSignal.timeout(12000) });
+      const data = await response.json();
+      if (requestId !== lyricsRequest) return;
+      if (!response.ok || data.uri !== sample.uri) throw new Error('Lyrics unavailable');
+      lyricsState = data.status;
+      lyricsLines = data.status === 'synced' && Array.isArray(data.lines) ? data.lines : [];
+      lyricsRetryAt = data.retry_after ? performance.now() + Math.max(1000, data.retry_after * 1000) : 0;
+    } catch (error) {
+      if (requestId !== lyricsRequest) return;
+      lyricsState = 'error'; lyricsLines = []; lyricsRetryAt = performance.now() + 60000;
+    } finally {
+      if (requestId === lyricsRequest) { lyricsLoading = false; renderProgress(); }
+    }
+  }
+  function renderLyrics(value) {
+    const active = lyricsState === 'synced' && lyricsLines.length && value && !value.stale && progressSample?.uri === lyricsUri;
+    const lines = active ? lyricWindow(lyricsLines, value.position) : {previous: '', current: '', next: ''};
+    for (const name of ['previous', 'current', 'next']) {
+      const node = document.getElementById('lyric-' + name);
+      const text = lines[name] || '\u00a0';
+      if (node.textContent !== text) node.textContent = text;
+    }
+    const current = document.getElementById('lyric-current');
+    if (active) current.setAttribute('aria-current', 'true'); else current.removeAttribute('aria-current');
+    document.getElementById('lyrics-lines').hidden = !active;
+    const status = document.getElementById('lyrics-status');
+    status.hidden = Boolean(active);
+    const message = !value ? 'Start a song to see synced lyrics.'
+      : value.stale ? 'Waiting for updated playback data…'
+      : ({ loading: 'Loading lyrics…', instrumental: 'Instrumental · no lyrics.',
+          unsynced: 'No synced lyrics available for this song.', not_found: 'No synced lyrics found for this song.',
+          error: 'Lyrics temporarily unavailable · retrying shortly.',
+          unavailable: 'No lyrics available for this song.' }[lyricsState] || 'Waiting for song information…');
+    if (status.textContent !== message) status.textContent = message;
+  }
 
   let progressSample = null;
   let shuttingDown = false;
@@ -1074,10 +1159,11 @@
     rail.setAttribute("aria-valuetext", description);
     if (value) rail.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
     else rail.removeAttribute("aria-valuenow");
+    renderLyrics(value);
   }
   setInterval(renderProgress, 100);
   socket.on("disconnect", () => {
-    progressSample = null; renderProgress();
+    progressSample = null; resetLyrics(); renderProgress();
     document.getElementById("dj-status").textContent = shuttingDown
       ? "DJ and dashboard stopped. Start the DJ service on your server to reconnect."
       : "Disconnected from DJ";
@@ -1101,6 +1187,7 @@
     lifecycle.textContent = s.dj_stopping ? 'Stopping…' : djCanStart && !djRunning ? 'Start DJ' : 'Quit DJ';
     lifecycle.disabled = Boolean(s.dj_stopping);
     progressSample = progressSampleFromState(s, progressSample, performance.now());
+    updateLyricsTrack(s.playback_progress);
     renderProgress();
     document.getElementById("dj-status").textContent = dashboardStatus(s.status);
     // Artist

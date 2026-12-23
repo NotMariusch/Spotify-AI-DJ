@@ -52,6 +52,19 @@ class ProgressTelemetryTests(unittest.TestCase):
         self.assertEqual(server.state['playback_progress']['uri'], 'spotify:track:two')
         self.assertEqual(server.state['playback_progress']['progress_ms'], 0)
 
+    def test_lyrics_metadata_uses_existing_playback_response(self):
+        pb = dict(item=dict(uri='spotify:track:one', name='Song', duration_ms=120000,
+                            artists=[dict(name='Main artist'), dict(name='Guest')],
+                            album=dict(name='Album')), progress_ms=1000, is_playing=True)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            dj.publish_progress(pb)
+        server.handle_dj_line(output.getvalue())
+        sample = server.dashboard_state()['playback_progress']
+        self.assertEqual((sample['track_name'], sample['artist_name'], sample['album_name']),
+                         ('Song', 'Main artist', 'Album'))
+        self.assertEqual(self.spotify.mock_calls, [])
+
     def test_missing_playback_clears_previous_progress(self):
         self.send()
         output = io.StringIO()

@@ -892,6 +892,9 @@ def publish_progress(pb):
             and position >= 0 and isinstance(duration, (int, float))
             and math.isfinite(duration) and duration > 0):
         sample = dict(uri=item["uri"], progress_ms=min(position, duration),
+                      track_name=item.get('name', ''),
+                      artist_name=((item.get('artists') or [{}])[0]).get('name', ''),
+                      album_name=(item.get('album') or {}).get('name', ''),
                       duration_ms=duration, is_playing=bool(pb.get("is_playing")))
     print("PLAYBACK_PROGRESS:" + json.dumps(sample, ensure_ascii=False))
 
