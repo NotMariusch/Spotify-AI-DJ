@@ -114,11 +114,13 @@ class BackupTests(unittest.TestCase):
             (root / '.cache-dj').write_text('{}')
             (root / 'data/dj_input.txt').write_text('quit')
             (root / 'data/ai_costs.json').write_text('{}')
+            (root / 'data/recording_history.json').write_text('{"version":1,"entries":[]}')
             service = root / 'unit'
             service.write_text('[Service]')
             with patch('nuc_snapshot.subprocess.check_output', return_value='abc'):
                 contents, _ = validate_archive(snapshot(root, service))
             self.assertIn('data/ai_costs.json', contents)
+            self.assertIn('data/recording_history.json', contents)
             self.assertNotIn('data/dj_input.txt', contents)
 
     def test_failed_remote_fetch_does_not_return_stdout_as_archive_or_log(self):

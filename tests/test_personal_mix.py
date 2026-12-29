@@ -149,6 +149,18 @@ class PersonalPlaybackTests(unittest.TestCase):
         self.start.return_value = None
         self.assertFalse(dj.play_global_mix())
         self.assertEqual(sum(dj.personal_mix.plays.values()), 0)
+        self.assertEqual(len(dj.personal_mix.recordings.entries), 0)
+
+    def test_confirmed_relink_records_requested_and_actual_titles_once(self):
+        selected=dict(track('私は最強','Ado'),uri='spotify:track:Japanese')
+        actual=dict(track('I’m invincible','Ado'),uri='spotify:track:English')
+        self.start.side_effect=None
+        self.start.return_value=dict(item=actual,is_playing=True,device=dict(id='phone'),progress_ms=0)
+        self.assertTrue(dj.start_selected('Ado','global',selected,False,device_id='phone'))
+        history=dj.personal_mix.recordings
+        self.assertEqual(len(history.entries),1)
+        self.assertTrue(dj.personal_mix.recently_played(selected))
+        self.assertTrue(dj.personal_mix.recently_played(actual))
 
     def test_rate_limit_without_old_pool_does_not_fallback_to_global_artists(self):
         self.sp.current_user_recently_played.side_effect = dj.RateLimitError(30)

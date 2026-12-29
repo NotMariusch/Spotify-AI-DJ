@@ -3,7 +3,8 @@ import random
 import time
 from collections import Counter, deque
 
-from music_request import artist_key, song_key, recording_isrc
+from music_request import recording_isrc
+from recording_history import RecordingHistory, recording_keys, identity
 
 
 HISTORY_SCOPES = {'user-read-recently-played', 'user-top-read'}
@@ -11,10 +12,6 @@ HISTORY_SCOPES = {'user-read-recently-played', 'user-top-read'}
 
 class HistoryPermissionRequired(Exception):
     pass
-
-
-def identity(track):
-    return (artist_key((track.get('artists') or [{}])[0].get('name', '')), song_key(track.get('name', '')))
 
 
 def require_history_permissions(client):
@@ -36,6 +33,16 @@ class PersonalMix:
         self.last_artist = None
         self.last_track = None
         self.recent_artists = deque(maxlen=12)
+        self.recordings = RecordingHistory()
+
+    def recently_played(self, track):
+        return bool(recording_keys(track) & self.recordings.recent)
+
+    def same_as_last(self, track):
+        return identity(track) == self.last_track or bool(recording_keys(track) & self.recordings.last)
+
+    def has_played(self, track):
+        return self.plays[identity(track)] > 0 or bool(recording_keys(track) & self.recordings.known)
 
     def load(self, spotify, qualify, excluded_recent=(), now=None):
         now = time.monotonic() if now is None else now
@@ -73,7 +80,7 @@ class PersonalMix:
         candidates = [t for t in (self.tracks if tracks is None else tracks) if allowed(t)]
         if not candidates:
             return None
-        alternatives = [t for t in candidates if identity(t) != self.last_track]
+        alternatives = [t for t in candidates if not self.same_as_last(t)]
         candidates = alternatives or candidates
         diverse = [t for t in candidates if identity(t)[0] != self.last_artist]
         candidates = diverse or candidates
@@ -83,8 +90,9 @@ class PersonalMix:
             (1 + 2 * self.recent_artists.count(identity(t)[0])) *
             (artist_bias or {}).get(identity(t)[0], 1) for t in candidates], k=1)[0]
 
-    def record_start(self, track):
+    def record_start(self, track, actual=None):
         key = identity(track)
         self.plays[key] += 1
         self.last_track, self.last_artist = key, key[0]
         self.recent_artists.append(key[0])
+        self.recordings.record(track, actual)

@@ -54,7 +54,7 @@ def restore_block(data):
     for kind, value in data['heard']:
         if kind == 'title':
             heard.add((kind, pair(value)))
-        elif kind == 'isrc' and isinstance(value, str):
+        elif kind in ('isrc', 'uri') and isinstance(value, str):
             heard.add((kind, value))
         else:
             raise ValueError('Invalid recording')

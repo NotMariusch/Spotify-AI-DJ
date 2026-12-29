@@ -76,6 +76,8 @@ class PersonalDirectorTests(unittest.TestCase):
         p = pool()
         old = track('Old discovery', 'C')
         p.record_start(old)
+        for i in range(25):
+            p.record_start(track(f'Later {i}', 'Other'))
         with patch.object(director, '_request_model', return_value=response('discovery', 'C', 'Old discovery')) as model, \
              patch.object(director, 'resolve_artists_to_ids', return_value=[('C', 'id')]), \
              patch.object(director, 'resolve_song_wishes', return_value=([('C', old)], [])):
@@ -165,7 +167,7 @@ class PersonalDirectorTests(unittest.TestCase):
              patch.object(director.diagnostics, 'emit') as emit:
             block = director.plan_personal_block(p, [], [], Mock(), lambda ts: ts, threading.Event())
         rejected = [c.kwargs for c in emit.call_args_list if c.args[0] == 'block_candidate_rejected']
-        self.assertEqual({r['reason'] for r in rejected}, {'previously_played', 'spotify_artist_unresolved'})
+        self.assertEqual({r['reason'] for r in rejected}, {'recently_played', 'spotify_artist_unresolved'})
         self.assertEqual({r['title'] for r in rejected}, {'Played before', 'Missing song'})
         self.assertTrue(all(r['planning_id'] == block.planning_id for r in rejected))
         finished = next(c.kwargs for c in emit.call_args_list if c.args[0] == 'discovery_finished')
@@ -187,6 +189,41 @@ class PersonalDirectorTests(unittest.TestCase):
             director.validate_block(response(), director.history_snapshot(pool()), ['recent'],
                                     [identity(pool().tracks[1])], rejections=rejected)
         self.assertEqual(rejected[0]['reason'], 'recently_played')
+
+    def test_discovery_history_is_filtered_before_anchor_and_artist_slots(self):
+        evidence = [dict(artist=f'A{i}', title=f'T{i}', sources=['recent']) for i in range(3)]
+        data=response('discovery','Old0','Heard0')
+        data['songs'] += [dict(artist='Old1',title='Heard1',based_on=1,reason='Test'),
+                          dict(artist='New',title='Fresh',based_on=2,reason='Test')]
+        rejected=[]
+        result=director.validate_block(data,evidence,['discovery'],[],rejections=rejected,
+                                       historical={('old0','heard0'),('old1','heard1')})
+        self.assertEqual([s.title for s in result[3]],['Fresh'])
+        self.assertEqual([r['reason'] for r in rejected],['previously_played','previously_played'])
+
+    @patch.dict(os.environ, {'ANTHROPIC_API_KEY': 'test-only'})
+    def test_model_gets_readable_history_and_exact_valid_reference_enum(self):
+        p=pool()
+        p.record_start(track('Readable old discovery','Past Artist'))
+        with patch.object(director,'_request_model',return_value=response()) as model:
+            director.plan_personal_block(p,[],[],Mock(),lambda ts:ts,threading.Event())
+        payload=json.loads(model.call_args.args[0])
+        context=json.loads(payload['messages'][0]['content'])
+        self.assertIn(dict(artist='Past Artist',title='Readable old discovery'),context['discovery_exclusions'])
+        reference=payload['output_config']['format']['schema']['properties']['songs']['items']['properties']['based_on']
+        self.assertEqual(reference['enum'],list(range(len(context['evidence']))))
+        self.assertNotIn('maximum',reference)
+        self.assertNotIn('enum',director.BLOCK_SCHEMA['properties']['songs']['items']['properties']['based_on'])
+
+    def test_localized_recording_cannot_reappear_in_queued_or_local_block(self):
+        p,d=pool(),director.PersonalDirector()
+        selected=dict(track('私は最強','Ado'),uri='spotify:track:Japanese',external_ids={'isrc':'JPABC2200001'})
+        actual=dict(track('I’m invincible','Ado'),uri='spotify:track:English',external_ids={'isrc':'JPABC2200001'})
+        p.record_start(selected,actual)
+        d.queued=director.MusicBlock('favorites','Alias','Alias',[actual])
+        self.assertNotEqual(d.choose(p,lambda _:True),actual)
+        d.queued=director.MusicBlock('discovery','Alias','Alias',[dict(actual,name='Other title',uri='spotify:track:OtherAlbum')])
+        self.assertNotEqual(d.choose(p,lambda _:True)['artists'][0]['name'],'Ado')
 
     def test_more_gets_local_block_slot_despite_rotation_counts(self):
         p, d = pool(), director.PersonalDirector()

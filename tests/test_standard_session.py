@@ -59,6 +59,16 @@ class SessionTests(unittest.TestCase):
         self.store.restore(restored, pool)
         self.assertEqual(restored.choose(pool, lambda t: t != self.two), self.three)
 
+    def test_standard_restore_preserves_newer_shared_ai_recording_history(self):
+        self.store.save(self.director,self.pool)
+        actual=dict(self.two,name='Localized Two',uri='spotify:track:Localized')
+        self.pool.record_start(self.two,actual)
+        restored=PersonalDirector()
+        self.assertTrue(self.store.restore(restored,self.pool))
+        self.assertTrue(self.pool.recently_played(actual))
+        self.assertTrue(self.pool.recently_played(self.two))
+        self.assertEqual(restored.choose(self.pool,lambda _:True),self.three)
+
     def test_discovery_retry_spacing_survives_queued_block_and_history_restore(self):
         self.director.active.played = self.director.BLOCK_SIZE
         self.director.queued = MusicBlock('favorites', 'Fallback', 'Local', [self.three],

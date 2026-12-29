@@ -847,11 +847,30 @@ Dashboard-Beschriftungen bleiben Englisch, DJ-Ansagen dürfen Deutsch bleiben.
    Ablehnungen, Ergebnis und vorbereiteten/gestarteten Block; Prompts und vollständige
    Modellantworten werden weiterhin nicht protokolliert. Bereits bekannte Vorschläge
    werden vor zusätzlichen Spotify-Suchen ausgeschlossen.
+   Korrektur nach der Auswertung vom 29.12.: Bereits gespielte Titel werden bei
+   Discovery vor den Künstler-/Referenzlimits entfernt. Die KI erhält zusätzlich
+   lesbare Künstler-/Titelnamen aus dem bestätigten DJ-Verlauf. Das Antwortschema
+   erlaubt für `based_on` ausschließlich die tatsächlich vorhandenen Referenzindizes
+   (numerische `enum`-Liste statt nicht unterstützter minimum/maximum-Grenzen).
+   `data/recording_history.json` speichert bis zu 1000 bestätigte DJ-Starts, mit
+   angeforderter und tatsächlich gestarteter Aufnahme, Titelidentitäten, URIs und
+   vorhandenen ISRCs. Die letzten 24 Starts gelten auch über AI/Standard-Wechsel und
+   Neustarts hinweg für den Standard-Wiederholungsschutz; explizite AI-Wünsche werden
+   dadurch nicht verboten. Beim ersten Start werden vorhandene Songstart-Metadaten
+   aus den begrenzten Diagnoseprotokollen übernommen, ohne zusätzliche Spotify-Abfragen.
+   Der Verlauf bleibt lokal/gitignored und gehört zum bestehenden DJ-Backup. Die
+   tatsächliche Discovery-Trefferquote wird nach weiterer Nutzung erneut geprüft.
    Blockvorbereitung protokolliert konkrete Kandidaten; Block- und Songstarts
    erhalten eine über Neustarts gespeicherte Block-ID für die nächste Auswertung.
    Die Blockplanung fordert außerdem strukturierte JSON-Ausgaben über das
    API-Antwortschema an; Quellen, Songanzahl, Referenzindizes und Spotify-Treffer
    werden danach weiterhin lokal validiert.
+
+7. [ ] **Später: Songtitel nicht als Fehler einfärben:** Die Log-Farbzuordnung
+   markiert z. B. „beastboy — ERROR“ fälschlich rot, weil die Fehlersuche vor der
+   Song-Erkennung läuft. Songzeilen zuverlässig von Diagnosemeldungen unterscheiden;
+   echte Fehler mit Künstler-/Titelangaben müssen weiterhin als Fehler erkennbar
+   bleiben. Reiner Anzeigefehler ohne Einfluss auf die Wiedergabe; aktuell zurückgestellt.
 
 **Eventuell später:** Gute Entdeckungen direkt in eine ausgewählte Spotify-Playlist
 speichern. Aktuell nicht zur Umsetzung vorgesehen.

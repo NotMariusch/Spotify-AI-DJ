@@ -706,6 +706,7 @@ def start_selected(name, mode, chosen, no_judge, device_id=None, replay=False):
         ai_session.record_play(name, actual)
     tracker.start(name, mode, tracked, pb, time.monotonic(), ai=no_judge,
                   trial=False)
+    personal_mix.record_start(chosen, dict(chosen, **actual))
     if no_judge and not replay:
         if len(ai_history_exclusions) < 2000:
             ai_history_exclusions.add(personal_identity(chosen))
@@ -717,7 +718,6 @@ def start_selected(name, mode, chosen, no_judge, device_id=None, replay=False):
         if ai_song_queue and ai_song_queue[0][1]["uri"] == chosen["uri"]:
             ai_song_queue.pop(0)
     elif mode == 'global':
-        personal_mix.record_start(chosen)
         announcement = personal_director.confirm(chosen)
         if announcement:
             diagnostics.emit('block_started', kind=personal_director.active.kind,
@@ -1766,6 +1766,9 @@ def main():
     atexit.register(diagnostics.close)
     _standard_store = SessionStore()
     restore_standard_session()
+    from recording_history import RecordingHistory
+    personal_mix.recordings = RecordingHistory.load(os.path.join(BASE_DIR, 'data', 'recording_history.json'),
+                                                  os.path.join(BASE_DIR, 'data'))
     atexit.register(save_standard_session)
     from ai_costs import configure as configure_costs
     configure_costs()
