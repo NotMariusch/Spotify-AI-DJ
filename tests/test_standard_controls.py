@@ -77,7 +77,12 @@ class StandardControlsTests(unittest.TestCase):
             self.assertFalse(dj.personal_track_allowed({'id': 'song', 'artists': [{'name': 'Ado'}]}))
 
     def test_startup_has_no_legacy_memory_reads_or_writes(self):
+        from personal_mix import PersonalMix
+        from recording_history import RecordingHistory
+        history = RecordingHistory()
         with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(dj, 'personal_mix', PersonalMix()))
+            recording_load = stack.enter_context(patch('recording_history.RecordingHistory.load', return_value=history))
             for name in ('acquire_lock', 'load_track_cache', 'load_banned', 'load_banned_artists',
                          'load_discovered', 'connect', 'status'):
                 stack.enter_context(patch.object(dj, name))
@@ -93,6 +98,9 @@ class StandardControlsTests(unittest.TestCase):
             read = stack.enter_context(patch('builtins.open'))
             with self.assertRaises(SystemExit):
                 dj.main()
+            recording_load.assert_called_once()
+            self.assertIs(dj.personal_mix.recordings, history)
+            self.assertIsNone(dj.personal_mix.recordings.path)
             write.assert_not_called()
             read.assert_not_called()
         self.assertFalse(hasattr(dj, 'update_weight'))
